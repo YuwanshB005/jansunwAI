@@ -1,12 +1,18 @@
-import { useState, useRef } from "react";
-import axios from "axios";
+import { useEffect, useState, useRef } from "react";
 import { Mic, MicOff } from "lucide-react";
 import DOMPurify from "dompurify";
 
 
-const ASSEMBLYAI_API_KEY = import.meta.env.VITE_ASSEMBLY_API_KEY;
-const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
-
+async function callLocalAI(path, body, type) {
+  const response = await fetch(`/api/ai/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": type, "X-Jansunwai-Local": "1" },
+    body,
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.message || "The AI service is unavailable. Please try again.");
+  return result;
+}
 
 const Chatbot = () => {
   const [question, setQuestion] = useState("");
@@ -14,118 +20,75 @@ const Chatbot = () => {
   const [loading, setLoading] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const mediaRecorderRef = useRef(null);
-  const audioChunksRef = useRef([]);
+  const openingMic = useRef(false);
 
-  // Start and Stop Recording with Toggle Button
-  const handleVoiceInput = async () => {
-    if (!isRecording) {
-      // Start Recording
-      audioChunksRef.current = [];
-      navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
-        mediaRecorderRef.current = new MediaRecorder(stream);
-        mediaRecorderRef.current.ondataavailable = (event) => {
-          if (event.data.size > 0) {
-            audioChunksRef.current.push(event.data);
-          }
-        };
-        mediaRecorderRef.current.start();
-        setIsRecording(true);
-      });
-    } else {
-      // Stop Recording and Process Audio
-      mediaRecorderRef.current.stop();
-      mediaRecorderRef.current.onstop = async () => {
-        setIsRecording(false);
-        const audioBlob = new Blob(audioChunksRef.current, { type: "audio/webm" });
-        await sendAudioToAssemblyAI(audioBlob);
-      };
+  useEffect(() => () => {
+    const active = mediaRecorderRef.current;
+    if (active) {
+      window.clearTimeout(active.timer);
+      active.recorder.onstop = null;
+      active.stream.getTracks().forEach(track => track.stop());
+      mediaRecorderRef.current = null;
     }
-  };
+  }, []);
 
-  // Send Audio to AssemblyAI for Speech-to-Text
-  const sendAudioToAssemblyAI = async (audioBlob) => {
-    setLoading(true);
+  async function handleVoiceInput() {
+    if (mediaRecorderRef.current?.recorder.state === "recording") {
+      mediaRecorderRef.current.recorder.stop();
+      return;
+    }
+    if (loading || openingMic.current) return;
+    openingMic.current = true;
+    let stream;
     try {
-      // Upload the audio file to AssemblyAI
-      const uploadResponse = await fetch("https://api.assemblyai.com/v2/upload", {
-        method: "POST",
-        headers: {
-          Authorization: ASSEMBLYAI_API_KEY,
-        },
-        body: audioBlob,
-      });
-
-      const uploadData = await uploadResponse.json();
-      const audioUrl = uploadData.upload_url;
-
-      // Request Transcription
-      const transcriptResponse = await fetch("https://api.assemblyai.com/v2/transcript", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: ASSEMBLYAI_API_KEY,
-        },
-        body: JSON.stringify({
-          audio_url: audioUrl,
-          language_code: "hi", // Hindi Speech-to-Text
-        }),
-      });
-
-      const transcriptData = await transcriptResponse.json();
-      const transcriptId = transcriptData.id;
-
-      // Polling to check if transcription is completed
-      let transcriptText = "";
-      while (!transcriptText) {
-        const checkResponse = await fetch(`https://api.assemblyai.com/v2/transcript/${transcriptId}`, {
-          headers: { Authorization: ASSEMBLYAI_API_KEY },
-        });
-
-        const checkData = await checkResponse.json();
-        if (checkData.status === "completed") {
-          transcriptText = checkData.text;
-          setQuestion((prev) => prev + " " + transcriptText);
-        } else if (checkData.status === "failed") {
-          console.error("Transcription failed.");
-          setQuestion("Transcription failed. Try again.");
-          break;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      const chunks = [];
+      recorder.ondataavailable = ({ data }) => { if (data.size) chunks.push(data); };
+      recorder.onstop = async () => {
+        window.clearTimeout(mediaRecorderRef.current?.timer);
+        mediaRecorderRef.current = null;
+        stream.getTracks().forEach(track => track.stop());
+        setIsRecording(false);
+        if (!chunks.length) {
+          setAnswer("No audio was recorded. Please try again.");
+          return;
         }
-        await new Promise((resolve) => setTimeout(resolve, 3000)); // Poll every 3 seconds
-      }
-    } catch (error) {
-      console.error("AssemblyAI error:", error);
-      setQuestion("Speech recognition error. Try again.");
+        setLoading(true);
+        try {
+          const audio = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+          const { text } = await callLocalAI("voice", audio, audio.type);
+          if (text) setQuestion(previous => `${previous} ${text}`.trim().slice(0, 2000));
+          else setAnswer("No speech was detected.");
+        } catch (error) {
+          setAnswer(DOMPurify.sanitize(error.message));
+        } finally {
+          setLoading(false);
+        }
+      };
+      recorder.start();
+      const timer = window.setTimeout(() => {
+        if (recorder.state === "recording") recorder.stop();
+      }, 30000);
+      mediaRecorderRef.current = { recorder, stream, timer };
+      setIsRecording(true);
+    } catch {
+      stream?.getTracks().forEach(track => track.stop());
+      setAnswer("Could not access the microphone. You can still type your question.");
     } finally {
-      setLoading(false);
+      openingMic.current = false;
     }
-  };
+  }
 
   async function fetchGrievanceResponse() {
+    if (!question.trim()) return;
     setAnswer("");
     setLoading(true);
     try {
-      const response = await axios({
-        url: `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`,
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        data: {
-          contents: [
-            {
-              parts: [
-                {
-                  text: `Classify and provide a response on how a citizen can file a government grievance in India for the following issue: ${question}`,
-                },
-              ],
-            },
-          ],
-        },
-      });
-      setAnswer(formatResponse(response.data.candidates[0].content.parts[0].text));
+      const { answer: text } = await callLocalAI("chat", JSON.stringify({ question }), "application/json");
+      setAnswer(formatResponse(text));
     } catch (error) {
-      setAnswer("An error occurred. Please try again.");
-      console.error(error);
+      setAnswer(DOMPurify.sanitize(error.message));
     } finally {
       setLoading(false);
     }
@@ -152,6 +115,8 @@ const Chatbot = () => {
           {/* Mic Button (Toggle Recording) */}
           <button
             onClick={handleVoiceInput}
+            aria-label={isRecording ? "Stop recording" : "Record in Hindi"}
+            disabled={loading}
             className={`mr-5 text-gray-600 transition duration-300 p-5 border rounded-2xl ${
               isRecording ? "text-red-500 animate-pulse" : "hover:text-blue-500"
             }`}
@@ -164,12 +129,13 @@ const Chatbot = () => {
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             rows={3}
+            maxLength={2000}
           ></textarea>
         </div>
         <button
           className="w-full h-15 mt-4 bg-blue-500  hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg transition duration-300 flex justify-center items-center"
           onClick={fetchGrievanceResponse}
-          disabled={loading}
+          disabled={loading || isRecording || !question.trim()}
         >
           {loading ? (
             <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>

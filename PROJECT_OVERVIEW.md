@@ -4,7 +4,24 @@ JansunwAI is a hackathon prototype for citizens to file grievances and for
 staff to review them. It has a React citizen app, a React admin app, an Express
 and MongoDB API, and separate Python experiments for spam and category models.
 
-**Assessment:** I reviewed the code and built both React apps successfully on
+## Start and stop locally
+
+Use Node.js 22 and Python 3.11, then run these from the project folder.
+
+```sh
+./start.sh
+./kill.sh
+```
+
+`start.sh` installs dependencies on the first run and starts the
+[citizen app](http://localhost:5173), [admin app](http://localhost:5174),
+Express API on port 5050, and spam checker on port 8000. It reads the Atlas,
+Gemini, and AssemblyAI settings from the ignored `.env.local` file and
+generates a JWT signing secret if needed. Logs are in `.local-run/`.
+`kill.sh` stops the four local services and their subprocesses. Atlas runs
+separately.
+
+**Original assessment:** I reviewed the code and built both React apps successfully on
 26 November 2026. I did not verify an end-to-end flow with MongoDB, AI providers,
 or the Python services. “Partial” means the code path exists but is incomplete
 or depends on a service that was not running during this review.

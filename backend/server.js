@@ -1,11 +1,12 @@
-require("dotenv").config();
+const path = require("node:path");
+require("dotenv").config({ path: [path.join(__dirname, "..", ".env.local"), path.join(__dirname, ".env")] });
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
 const { connectDB } = require("./connection");
-const mongouri = process.env.MONGO_URI;
 const userRouter = require("./routers/user");
 const grievanceRouter = require("./routers/grievance");
+const localAiRouter = require("./routers/local-ai");
 const cookieParser = require("cookie-parser");
 const { MongoClient, GridFSBucket } = require("mongodb");
 const multer = require("multer");
@@ -13,6 +14,7 @@ const multer = require("multer");
 // Initialize Express
 const app = express();
 const PORT = process.env.PORT || 5000;
+const HOST = process.env.HOST || "127.0.0.1";
 
 // Middleware
 app.use(cookieParser());
@@ -25,7 +27,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
 // Connect to MongoDB
-connectDB(mongouri);
+connectDB();
 
 let bucket;
 mongoose.connection.once("open", () => {
@@ -103,8 +105,13 @@ app.get("/download/:filename", async (req, res) => {
 });
 
 // Routes
+app.get("/health", (_req, res) => {
+    const ready = mongoose.connection.readyState === 1;
+    res.status(ready ? 200 : 503).json({ status: ready ? "ok" : "connecting" });
+});
 app.use("/user", userRouter);
 app.use("/grievance", grievanceRouter);
+app.use("/api/ai", localAiRouter);
 
 // Start Server
-app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
+app.listen(PORT, HOST, () => console.log(`Server listening on http://${HOST}:${PORT}`));

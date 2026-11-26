@@ -1,14 +1,12 @@
 const mongoose = require('mongoose');
-require('dotenv').config();
 const connectDB = async () => {
     try {
         await mongoose.connect(process.env.MONGO_URI, {
-            useNewUrlParser: true,
-            useUnifiedTopology: true,
+            serverSelectionTimeoutMS: 12000,
         });
         console.log('MongoDB connected...');
     } catch (err) {
-        console.error('MongoDB connection error:', err.message);
+        console.error(`MongoDB connection failed (${err.name}). Check MONGO_URI and the Atlas IP access list.`);
         process.exit(1);
     }
 };
