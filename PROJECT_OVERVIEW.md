@@ -1,0 +1,78 @@
+# JansunwAI: project overview
+
+JansunwAI is a hackathon prototype for citizens to file grievances and for
+staff to review them. It has a React citizen app, a React admin app, an Express
+and MongoDB API, and separate Python experiments for spam and category models.
+
+**Assessment:** I reviewed the code and built both React apps successfully on
+26 November 2026. I did not verify an end-to-end flow with MongoDB, AI providers,
+or the Python services. “Partial” means the code path exists but is incomplete
+or depends on a service that was not running during this review.
+
+## Implemented features
+
+### Citizen pages and department selection — Working as UI
+Landing, FAQ, and department selection screens build and can navigate locally.
+**Improve:** remove placeholder content and make the department list configurable.
+
+### Citizen accounts and profile — Partial
+Signup, login, profile read, and profile update routes exist. They require
+MongoDB. Cookie settings and token handling need repair before a reliable local
+or production login flow. **Improve:** use server-managed HttpOnly sessions,
+validate input, and add account recovery.
+
+### Grievance submission and spam check — Partial
+The form calls a Python spam endpoint before the Express submission endpoint.
+The spam service has a model file, but no dependency or startup instructions;
+the form also sends category, remarks, and file fields that the API does not
+persist. **Improve:** define one request schema, persist all intended fields,
+and test the full submission flow.
+
+### Citizen grievance dashboard and tracking — Partial
+The API can list a user's grievances and find one by tracking code. The pages
+render statuses, but a database is required. The tracking endpoint currently
+returns personal details without authentication. **Improve:** restrict the
+public response to safe status fields and add an authenticated detail view.
+
+### Supporting document upload — Not working end to end
+The API has GridFS upload and download routes, but the citizen form sends the
+file inside JSON and never calls `/upload`. **Improve:** upload with `FormData`,
+store the returned file ID on the grievance, and validate access and file type.
+
+### Admin review and status updates — Partial
+The admin app lists grievances and can update status through Express. Its login
+only redirects to the dashboard, while admin read and update routes are open.
+**Improve:** add real staff authentication, roles, and an audit trail.
+
+### Admin analytics — Partial
+Some status counts use grievance data. Category, monthly, and scatter charts
+use fixed sample values; the spam count is hardcoded. **Improve:** derive all
+charts from stored records and show the reporting period and filters.
+
+### PDF grievance report — Partial
+The admin app creates a PDF from grievance data. The AI solution request used
+an exposed browser-side key, so that part is disabled. **Improve:** keep basic
+report export and add AI summaries later through an authenticated server API.
+
+### AI chatbot and Hindi voice input — Not working by default
+The citizen app has Gemini chat and AssemblyAI transcription code, but no keys
+are configured and both providers are called directly from the browser.
+**Improve:** move provider calls and secrets to the server, then test Hindi
+input, errors, and timeouts.
+
+### AI document analysis and category prediction — Not working
+The admin PDF analyzer calls a service on port 8001 that is absent from this
+repository. The separate category service expects a missing model JSON file.
+**Improve:** choose one maintained Python service, include its model artifacts,
+and document its API and startup steps.
+
+## Features to add
+
+- Staff roles and department-based assignment
+- Status history and accountability timeline
+- Citizen email and SMS notifications
+- Appeals and grievance reopening
+- Secure document preview and retention rules
+- Multilingual forms and accessible translations
+- Search, filters, and service-level deadlines
+- Real analytics and exportable reports
