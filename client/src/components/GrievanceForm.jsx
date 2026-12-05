@@ -38,7 +38,25 @@ const GrievanceForm = () => {
         return;
       }
 
-      // Step 2: If not spam, submit the grievance
+      // Step 2: Upload the supporting PDF, if one was chosen
+      let fileName;
+      if (file) {
+        const upload = new FormData();
+        upload.append("file", file);
+        const uploadResponse = await fetch("/api/local/upload", {
+          method: "POST",
+          body: upload,
+          credentials: "include",
+        });
+        const uploadResult = await uploadResponse.json().catch(() => ({}));
+        if (uploadResponse.status !== 201) {
+          toast.error(uploadResult.error || "Failed to upload document");
+          return;
+        }
+        fileName = uploadResult.filename;
+      }
+
+      // Step 3: Submit the grievance
       const response = await fetch("/api/local/grievance", {
         method: "POST",
         body: JSON.stringify({
@@ -47,7 +65,7 @@ const GrievanceForm = () => {
           subcategory,
           description,
           remarks,
-          file,
+          fileName,
         }),
         headers: {
           "Content-Type": "application/json",

@@ -8,7 +8,7 @@ const Login = () => {
   const navigate = useNavigate(); // Initialize navigation
 
   // Handle form submission
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
 
     if (!email || !password || !department) {
@@ -16,7 +16,22 @@ const Login = () => {
       return;
     }
 
-    navigate("/clients"); // Navigate to Clients page
+    try {
+      const response = await fetch("/api/local/staff/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email, password, department }),
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        alert(result.message || "Login failed. Please try again.");
+        return;
+      }
+      navigate("/clients"); // Navigate to Clients page
+    } catch {
+      alert("Could not reach the server. Please try again.");
+    }
   };
 
   return (

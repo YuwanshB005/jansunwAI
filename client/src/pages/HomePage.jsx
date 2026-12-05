@@ -17,7 +17,7 @@ import ChangePassword from "../components/ChangePassword";
 import AccountDetails from "../components/AccountDetails";
 import Chatbot from "../components/Chatbot"; // <-- Import your new Chatbot component
 import { useNavigate } from 'react-router';
-import { deleteCookie, getCookie } from "../utilities/cookie";
+import { deleteCookie } from "../utilities/cookie";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
@@ -120,10 +120,13 @@ function HomePage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const navigate = useNavigate();
 
+  // The session cookie is HttpOnly, so ask the server whether it is valid.
   useEffect(() => {
-    const token = getCookie("token");
-    console.log("Token", token);
-    setIsAuthenticated(!!token);
+    let active = true;
+    fetch("/api/local/user/username", { credentials: "include" })
+      .then((response) => { if (active) setIsAuthenticated(response.ok); })
+      .catch(() => { if (active) setIsAuthenticated(false); });
+    return () => { active = false; };
   }, []);
 
   const renderContent = () => {

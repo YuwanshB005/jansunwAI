@@ -3,14 +3,15 @@ const mongoose = require("mongoose");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const multer = require("multer");
-const { GridFSBucket } = mongoose.mongo;
 const userRouter = require("./routers/user");
 const grievanceRouter = require("./routers/grievance");
+const staffRouter = require("./routers/staff");
+const analyzerRouter = require("./routers/analyzer");
 const localAiRouter = require("./routers/local-ai");
-const { checkLogin } = require("./middlewares/auth");
+const Grievance = require("./models/grievance");
+const { readSessions, checkLogin } = require("./middlewares/auth");
+const { MAX_UPLOAD_BYTES, uploadsBucket, isPdf, storedFileName, findStoredFile } = require("./utils/files");
 const asyncHandler = require("./utils/async-handler");
-
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 const app = express();
 
@@ -22,34 +23,26 @@ app.use(cors({
 }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
-
-function uploadsBucket() {
-    if (mongoose.connection.readyState !== 1) return null;
-    return new GridFSBucket(mongoose.connection.db, { bucketName: "uploads" });
-}
-
-// Keep the stored name safe to echo back in a Content-Disposition header.
-function safeFileName(name) {
-    const cleaned = String(name || "").normalize("NFKC").replace(/[^\w.\- ]+/g, "_").trim().slice(0, 120);
-    return cleaned || "document.pdf";
-}
+app.use(readSessions);
 
 const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
 });
 
+// Citizens upload a supporting PDF first, then send the returned filename
+// with their grievance.
 app.post("/upload", checkLogin, upload.single("file"), asyncHandler(async (req, res) => {
     if (!req.file) {
         return res.status(400).json({ error: "No file uploaded" });
     }
-    if (req.file.buffer.subarray(0, 5).toString("latin1") !== "%PDF-") {
+    if (!isPdf(req.file.buffer)) {
         return res.status(400).json({ error: "Only PDF files can be uploaded" });
     }
     const bucket = uploadsBucket();
     if (!bucket) return res.status(503).json({ error: "File storage is not ready. Try again shortly." });
 
-    const filename = safeFileName(req.file.originalname);
+    const filename = storedFileName(req.file.originalname);
     await new Promise((resolve, reject) => {
         bucket.openUploadStream(filename, {
             metadata: { contentType: "application/pdf", uploadedBy: req.user.user.email },
@@ -61,15 +54,23 @@ app.post("/upload", checkLogin, upload.single("file"), asyncHandler(async (req, 
     res.status(201).json({ message: "File uploaded successfully", filename });
 }));
 
+// The uploader, and staff of the department the file's grievance belongs to.
+async function canReadFile(req, file) {
+    if (req.user && file.metadata?.uploadedBy === req.user.user.email) return true;
+    if (!req.staff) return false;
+    return Boolean(await Grievance.exists({ fileName: file.filename, department: req.staff.departmentName }));
+}
+
 function sendFile(disposition) {
     return asyncHandler(async (req, res) => {
+        if (!req.user && !req.staff) return res.status(401).json({ error: "Please log in to view documents." });
         const bucket = uploadsBucket();
         if (!bucket) return res.status(503).json({ error: "File storage is not ready. Try again shortly." });
-        const [file] = await bucket.find({ filename: req.params.filename }).sort({ uploadDate: -1 }).limit(1).toArray();
-        if (!file) return res.status(404).json({ error: "File not found" });
+        const file = await findStoredFile(req.params.filename);
+        if (!file || !(await canReadFile(req, file))) return res.status(404).json({ error: "File not found" });
 
         res.set("Content-Type", "application/pdf");
-        res.set("Content-Disposition", `${disposition}; filename="${safeFileName(file.filename)}"`);
+        res.set("Content-Disposition", `${disposition}; filename="${file.filename}"`);
         res.set("X-Content-Type-Options", "nosniff");
         bucket.openDownloadStream(file._id)
             .on("error", (error) => {
@@ -89,8 +90,10 @@ app.get("/health", (_req, res) => {
     res.status(ready ? 200 : 503).json({ status: ready ? "ok" : "connecting" });
 });
 app.use("/user", userRouter);
+app.use("/staff", staffRouter);
 app.use("/grievance", grievanceRouter);
 app.use("/api/ai", localAiRouter);
+app.use("/api/analyzer", analyzerRouter);
 
 app.use((_req, res) => res.status(404).json({ message: "Not found" }));
 
@@ -104,9 +107,8 @@ app.use((error, _req, res, _next) => {
     }
     if (error instanceof multer.MulterError) {
         const tooLarge = error.code === "LIMIT_FILE_SIZE";
-        return res.status(tooLarge ? 413 : 400).json({
-            error: tooLarge ? "PDF files must be 5 MB or smaller" : "Upload one PDF in the \"file\" field",
-        });
+        const message = tooLarge ? "PDF files must be 5 MB or smaller" : "Upload PDF files in the expected field";
+        return res.status(tooLarge ? 413 : 400).json({ error: message, message, detail: message });
     }
     if (error instanceof mongoose.Error.CastError) {
         return res.status(400).json({ message: `Invalid value for ${error.path}.` });

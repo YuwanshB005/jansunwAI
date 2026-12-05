@@ -23,6 +23,13 @@ project processes on those ports (such as a manual `npm run dev`). A service
 that crashes is restarted automatically. `kill.sh` stops the four local
 services, their subprocesses and any such leftovers. Atlas runs separately.
 
+The admin app needs a staff account. Create one (you are asked for a
+password) with a department key such as `posts`, or `all` for any department:
+
+```sh
+cd backend && npm run create-staff -- --email officer@example.gov.in --name "A. Officer" --department posts
+```
+
 Run the backend tests with `cd backend && npm test`. They start a throwaway
 local `mongod` (never the Atlas database) and skip if `mongod` is not installed.
 

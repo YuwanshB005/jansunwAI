@@ -1,7 +1,14 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Home, BarChart3 } from "lucide-react"; // Importing Lucide icons
 
 const Sidebar = () => {
+  const navigate = useNavigate();
+
+  const logout = async () => {
+    await fetch("/api/local/staff/logout", { method: "POST", credentials: "include" }).catch(() => {});
+    navigate("/login", { replace: true });
+  };
+
   const menuItems = [
     { name: "My Clients", path: "/", icon: <Home size={20} /> },
     { name: "Insights", path: "/quotes", icon: <BarChart3 size={20} /> },
@@ -32,7 +39,7 @@ const Sidebar = () => {
 
       {/* Logout Button */}
       <div className="p-4 border-t border-green-600">
-        <button className="w-full cursor-pointer py-2 px-4 bg-red-600 hover:bg-red-700 rounded-lg text-white font-semibold transition-all">
+        <button onClick={logout} className="w-full cursor-pointer py-2 px-4 bg-red-600 hover:bg-red-700 rounded-lg text-white font-semibold transition-all">
           Logout
         </button>
       </div>

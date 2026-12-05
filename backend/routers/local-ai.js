@@ -1,4 +1,5 @@
 const express = require("express");
+const { providerJson, geminiGenerate, reportFailure } = require("../utils/providers");
 
 const router = express.Router();
 const assembly = "https://api.assemblyai.com/v2";
@@ -16,57 +17,19 @@ router.use((req, res, next) => {
     next();
 });
 
-class ProviderError extends Error {
-    constructor(status) {
-        super(`Provider returned HTTP ${status}`);
-        this.status = status;
-    }
-}
-
-async function providerJson(url, options, timeout = 12000) {
-    const result = await fetch(url, { ...options, signal: AbortSignal.timeout(timeout) });
-    if (!result.ok) {
-        await result.body?.cancel();
-        throw new ProviderError(result.status);
-    }
-    return result.status === 204 ? null : result.json();
-}
-
-function reportFailure(res, provider, error) {
-    const status = error instanceof ProviderError ? error.status : error.name;
-    console.error(`${provider} request failed (${status}).`);
-    return res.status(status === 429 ? 429 : 502).json({
-        message: status === 429 ? "The AI provider limit was reached. Try again later."
-            : `${provider} is unavailable. Check your local settings or try again.`,
-    });
-}
-
 router.post("/chat", async (req, res) => {
     const question = typeof req.body?.question === "string" ? req.body.question.trim() : "";
     if (!question || question.length > 2000) {
         return res.status(400).json({ message: "Enter a question up to 2,000 characters." });
     }
-    const key = process.env.GEMINI_API_KEY;
-    if (!key) return res.status(503).json({ message: "Set GEMINI_API_KEY in .env.local." });
-    const model = encodeURIComponent(process.env.GEMINI_MODEL || "gemini-3.5-flash-lite");
     try {
-        const result = await providerJson(
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-            {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-                body: JSON.stringify({
-                    systemInstruction: { parts: [{ text: "Explain general steps for filing a grievance in India. "
-                        + "Keep the answer brief and do not invent official contact details. "
-                        + "Reply in the same language and script as the question: English for an English question, "
-                        + "Hindi for a Hindi question." }] },
-                    contents: [{ parts: [{ text: question }] }],
-                    generationConfig: { maxOutputTokens: 700 },
-                }),
-            }, 25000);
-        const answer = result.candidates?.[0]?.content?.parts?.filter(part => !part.thought)
-            .map(part => part.text || "").join("").trim();
-        if (!answer) throw new Error("No answer");
+        const answer = await geminiGenerate({
+            system: "Explain general steps for filing a grievance in India. "
+                + "Keep the answer brief and do not invent official contact details. "
+                + "Reply in the same language and script as the question: English for an English question, "
+                + "Hindi for a Hindi question.",
+            parts: [{ text: question }],
+        });
         res.json({ answer });
     } catch (error) {
         reportFailure(res, "Gemini", error);

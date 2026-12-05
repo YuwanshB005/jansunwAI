@@ -2,15 +2,11 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const mongoose = require('mongoose');
 const User = require('../models/user');
-const { setUser, getUser, toSafeUser, SESSION_MS } = require('../authservice');
+const { setUser, toSafeUser, cookieOptions, SESSION_MS } = require('../authservice');
 const { checkLogin } = require('../middlewares/auth');
 const asyncHandler = require('../utils/async-handler');
 
 const router = express.Router();
-
-// The citizen app reads this cookie from JavaScript to decide whether the user
-// is logged in, so it cannot be HttpOnly until the frontend changes.
-const cookieOptions = { httpOnly: false, secure: true, sameSite: "None", path: "/" };
 
 const SIGNUP_FIELDS = ["name", "email", "password", "gender", "phone", "address", "city", "state", "pincode"];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -26,9 +22,7 @@ function text(value) {
 }
 
 function issueSession(res, user) {
-    const token = setUser(user);
-    res.cookie("token", token, { ...cookieOptions, maxAge: SESSION_MS });
-    return token;
+    res.cookie("token", setUser(user), { ...cookieOptions, maxAge: SESSION_MS });
 }
 
 router.post('/signup', asyncHandler(async (req, res) => {
@@ -84,18 +78,9 @@ router.post('/login', asyncHandler(async (req, res) => {
         // Must not be 200: the login page treats any 200 as a successful login.
         return res.status(401).json({ message: "Invalid password" });
     }
-    const token = issueSession(res, user);
-    return res.status(200).json({ token });
-}));
-
-// The citizen app's Account page passes the token in the URL; keep the route
-// but answer from the database, never from the (possibly stale) token.
-router.get('/token/:token', asyncHandler(async (req, res) => {
-    const session = getUser(req.params.token);
-    if (!session) return res.status(401).json({ message: "Please log in again." });
-    const user = await User.findById(session.user._id);
-    if (!user) return res.status(404).json({ message: "User not found" });
-    return res.json(toSafeUser(user));
+    issueSession(res, user);
+    // The session lives only in the HttpOnly cookie; never hand the token to JavaScript.
+    return res.status(200).json({ user: toSafeUser(user) });
 }));
 
 router.get("/logout", (_req, res) => {

@@ -1,5 +1,5 @@
-import React from "react";
-import { BrowserRouter as Router, Route, Routes, Navigate } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { BrowserRouter as Router, Route, Routes, Navigate, useNavigate } from "react-router-dom";
 import Sidebar from "./components/Sidebar";
 import Header from "./components/Header";
 import Clients from "./pages/Clients";
@@ -9,15 +9,33 @@ import Billing from "./pages/Billing";
 import Login from "./components/login";
 import AIPDFAnalyzer from "./components/AIPDFAnalyzer";
 
-const Layout = ({ children }) => (
-    <div className="flex h-screen bg-gray-100">
-        <Sidebar />
-        <div className="flex-1 flex flex-col">
-            <Header />
-            <div className="p-6">{children}</div>
+// Dashboard pages render only for a logged-in staff member; anyone else is
+// sent to the login page.
+const Layout = ({ children }) => {
+    const navigate = useNavigate();
+    const [staff, setStaff] = useState(null);
+
+    useEffect(() => {
+        let active = true;
+        fetch("/api/local/staff/me", { credentials: "include" })
+            .then((response) => (response.ok ? response.json() : Promise.reject(response)))
+            .then((data) => { if (active) setStaff(data); })
+            .catch(() => { if (active) navigate("/login", { replace: true }); });
+        return () => { active = false; };
+    }, [navigate]);
+
+    if (!staff) return null;
+
+    return (
+        <div className="flex h-screen bg-gray-100">
+            <Sidebar />
+            <div className="flex-1 flex flex-col">
+                <Header />
+                <div className="p-6">{children}</div>
+            </div>
         </div>
-    </div>
-);
+    );
+};
 
 function App() {
     return (

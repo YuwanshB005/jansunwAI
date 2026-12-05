@@ -19,14 +19,14 @@ export default function LoginForm() {
       body: JSON.stringify({ email, password }),
       credentials: "include",
     });
+    // The server sets the session in an HttpOnly cookie.
     if (response.status === 200) {
-      const data = await response.json();
-      const token = data.token;
-      document.cookie = `token=${token}; Secure; SameSite=None; Domain=localhost;`;
       localStorage.setItem("showLoginToast", "true");
       navigate("/homepage");
     } else if (response.status === 404) {
       setStatus("User not found");
+    } else if (response.status === 401) {
+      setStatus("Invalid password");
     }
   }
 

@@ -1,29 +1,22 @@
 import { useState, useEffect } from "react";
 import { User, Mail, Globe, Calendar, MapPin, Landmark, Edit3 } from "lucide-react"; // Icons for cards
-import { getCookie } from "../utilities/cookie";
 
 const AccountDetails = () => {
   const [user, setUser] = useState(null);
   const [activeTab, setActiveTab] = useState("personal");
 
   useEffect(() => {
-    const token = getCookie('token');
-    console.log("Token: ");
-
-    if (token) {
-      console.log("Fetching user data...");
-      fetch(`/api/local/user/token/${token}`)
-        .then((res) => {
-          if (!res.ok) throw new Error("Failed to fetch user data");
-          return res.json();
-        })
-        .then((data) => {
-          setUser(data);
-        })
-        .catch((error) => {
-          console.error("Error fetching user:", error);
-        });
-    }
+    fetch("/api/local/user/username", { credentials: "include" })
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to fetch user data");
+        return res.json();
+      })
+      .then((data) => {
+        setUser(data);
+      })
+      .catch((error) => {
+        console.error("Error fetching user:", error);
+      });
   }, []);
 
   // Show loading if user is null
