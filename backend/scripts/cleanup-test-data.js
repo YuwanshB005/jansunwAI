@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Remove the data created while following docs/manual-testing/README.md.
+// Remove the data created during manual testing.
 // Only records tied to email addresses ending in "@example.test" are touched.
 //
 //   npm run cleanup-test-data            # preview: shows what would be deleted
