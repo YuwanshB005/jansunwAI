@@ -24,7 +24,9 @@ async function providerJson(url, options, timeout = 12000) {
 }
 
 // Sends `parts` (text and inline files) to Gemini and returns the answer text.
-async function geminiGenerate({ system, parts, maxOutputTokens = 700, timeout = 25000 }) {
+// `history` holds earlier turns of a conversation as Gemini contents
+// ({ role: "user" | "model", parts }), oldest first.
+async function geminiGenerate({ system, parts, history = [], maxOutputTokens = 700, timeout = 25000 }) {
     const key = process.env.GEMINI_API_KEY;
     if (!key) throw new MissingKeyError("GEMINI_API_KEY");
     const model = encodeURIComponent(process.env.GEMINI_MODEL || "gemini-3.5-flash-lite");
@@ -35,7 +37,7 @@ async function geminiGenerate({ system, parts, maxOutputTokens = 700, timeout = 
             headers: { "Content-Type": "application/json", "x-goog-api-key": key },
             body: JSON.stringify({
                 systemInstruction: { parts: [{ text: system }] },
-                contents: [{ parts }],
+                contents: [...history, { role: "user", parts }],
                 generationConfig: { maxOutputTokens },
             }),
         }, timeout);

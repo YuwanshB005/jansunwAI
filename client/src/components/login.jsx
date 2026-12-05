@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ToastContainer } from 'react-toastify';
+import { clearChat } from "../utilities/chat-storage";
 
 
 export default function LoginForm() {
@@ -22,6 +23,7 @@ export default function LoginForm() {
       });
       // The server sets the session in an HttpOnly cookie.
       if (response.status === 200) {
+        clearChat();
         localStorage.setItem("showLoginToast", "true");
         navigate("/homepage");
         return;

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { clearStaffChats } from "../utilities/chat-storage";
 
 const Login = () => {
   const [email, setEmail] = useState("");
@@ -28,6 +29,7 @@ const Login = () => {
         alert(result.message || "Login failed. Please try again.");
         return;
       }
+      clearStaffChats();
       navigate("/clients"); // Navigate to Clients page
     } catch {
       alert("Could not reach the server. Please try again.");

@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import Confetti from "react-confetti"; // 🎊 Import Confetti animation
-import AIPDFAnalyzer from "../components/AIPDFAnalyzer";
+import GrievanceAssistant from "../components/GrievanceAssistant";
+import GrievanceSummary from "../components/GrievanceSummary";
 
 const stageColors = {
     "Complaint Filed": {
@@ -184,6 +185,8 @@ function GrievanceDetail() {
                 </p>
             )}
 
+            <GrievanceSummary grievanceCode={grievance.grievanceCode} initialSummary={grievance.aiSummary} />
+
             {/* Grid Layout */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-4">
@@ -235,7 +238,7 @@ function GrievanceDetail() {
                         )}
                     </div>
 
-                    <AIPDFAnalyzer />
+                    <GrievanceAssistant grievance={grievance} />
                 </div>
             </div>
         </div>

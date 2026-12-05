@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -6,6 +6,8 @@ import LoginForm from "../components/login";
 import ChangePassword from "../components/ChangePassword";
 import GrievanceForm from "../components/GrievanceForm";
 import SignupForm from "../components/SignUp";
+import Navbar from "../components/Navbar";
+import Chatbot from "../components/Chatbot";
 import { mockFetch } from "./fetch";
 
 function renderAt(path, routes) {
@@ -107,7 +109,7 @@ describe("grievance form", () => {
 
   test("offers the department's categories, uploads the PDF, then files the grievance", async () => {
     const calls = mockFetch({
-      "GET /api/local/user/username": [200, { name: "Citizen" }],
+      "GET /api/local/user/username": [200, { name: "Citizen", email: "citizen@example.test" }],
       "GET /api/local/departments": [200, departments],
       "POST /api/local/upload": [201, { filename: "abc-letter.pdf" }],
       "POST /api/local/grievance": [201, { grievanceCode: "GRV-1" }],
@@ -115,6 +117,7 @@ describe("grievance form", () => {
     const user = userEvent.setup();
     renderAt("/grievance-form/Posts", <Route path="/grievance-form/:department" element={<GrievanceForm />} />);
 
+    expect(await screen.findByText(/Filing as/)).toHaveTextContent("Filing as Citizen (citizen@example.test).");
     const [categorySelect, subcategorySelect] = screen.getAllByRole("combobox");
     await waitFor(() => expect(screen.getByRole("option", { name: "Delivery" })).toBeInTheDocument());
     await user.selectOptions(categorySelect, "Delivery");
@@ -142,5 +145,88 @@ describe("grievance form", () => {
     });
     renderAt("/grievance-form/Posts", <Route path="/grievance-form/:department" element={<GrievanceForm />} />);
     expect(await screen.findByText("Login page")).toBeInTheDocument();
+  });
+
+  test("cannot be submitted until the login check has finished", () => {
+    mockFetch({
+      "GET /api/local/user/username": () => new Promise(() => {}),
+      "GET /api/local/departments": [200, departments],
+    });
+    renderAt("/grievance-form/Posts", <Route path="/grievance-form/:department" element={<GrievanceForm />} />);
+    expect(screen.getByRole("button", { name: /submit grievance/i })).toBeDisabled();
+  });
+});
+
+describe("public navbar", () => {
+  test("offers Login to visitors without a session", async () => {
+    const calls = mockFetch({ "GET /api/local/user/username": [401, { message: "Please log in again." }] });
+    renderAt("/", <Route path="/" element={<Navbar />} />);
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(screen.getByRole("button", { name: "Login" })).toBeInTheDocument();
+  });
+
+  test("shows a logged-in citizen their dashboard instead of Login", async () => {
+    mockFetch({ "GET /api/local/user/username": [200, { name: "Citizen", email: "citizen@example.test" }] });
+    renderAt("/", <Route path="/" element={<Navbar />} />);
+    await userEvent.setup().click(await screen.findByRole("button", { name: "My Dashboard" }));
+    expect(await screen.findByText("Home page")).toBeInTheDocument();
+  });
+});
+
+describe("chatbot", () => {
+  beforeEach(() => sessionStorage.clear());
+
+  async function ask(user, text) {
+    await user.type(screen.getByRole("textbox"), text);
+    await user.click(screen.getByRole("button", { name: /get help|send/i }));
+  }
+
+  test("keeps the conversation and sends earlier turns with each follow-up", async () => {
+    const calls = mockFetch({
+      "POST /api/ai/chat": (init) => [200, { answer: `Answer to: ${JSON.parse(init.body).question}` }],
+    });
+    const user = userEvent.setup();
+    render(<Chatbot />);
+
+    await ask(user, "My passport is delayed");
+    expect(await screen.findByText("Answer to: My passport is delayed")).toBeInTheDocument();
+    await ask(user, "How long does it take?");
+    expect(await screen.findByText("Answer to: How long does it take?")).toBeInTheDocument();
+
+    // Both questions and both answers stay on screen.
+    expect(screen.getByText("My passport is delayed")).toBeInTheDocument();
+    expect(screen.getByText("How long does it take?")).toBeInTheDocument();
+    expect(JSON.parse(calls[0].init.body)).toEqual({ question: "My passport is delayed", history: [] });
+    expect(JSON.parse(calls[1].init.body)).toEqual({
+      question: "How long does it take?",
+      history: [
+        { role: "user", text: "My passport is delayed" },
+        { role: "assistant", text: "Answer to: My passport is delayed" },
+      ],
+    });
+  });
+
+  test("survives leaving the chatbot page, and New conversation starts over", async () => {
+    mockFetch({ "POST /api/ai/chat": [200, { answer: "File it online." }] });
+    const user = userEvent.setup();
+    const { unmount } = render(<Chatbot />);
+    await ask(user, "How do I file?");
+    await screen.findByText("File it online.");
+    unmount();
+
+    render(<Chatbot />);
+    expect(screen.getByText("How do I file?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "New conversation" }));
+    expect(screen.queryByText("How do I file?")).not.toBeInTheDocument();
+  });
+
+  test("puts the question back when the server refuses it", async () => {
+    mockFetch({ "POST /api/ai/chat": [429, { message: "Too many AI requests. Try again later." }] });
+    const user = userEvent.setup();
+    render(<Chatbot />);
+    await ask(user, "Hello");
+    expect(await screen.findByText("Too many AI requests. Try again later.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveValue("Hello");
+    expect(sessionStorage.getItem("jansunwai-chat")).toBe("[]");
   });
 });

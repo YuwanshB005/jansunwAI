@@ -1,9 +1,19 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 
 const Navbar = () => {
   const [active, setActive] = useState("Home");
+  const [loggedIn, setLoggedIn] = useState(false);
   const navigate = useNavigate();
+
+  // A citizen session lasts two hours, so show it instead of offering to log in again.
+  useEffect(() => {
+    let active = true;
+    fetch("/api/local/user/username", { credentials: "include" })
+      .then((response) => { if (active) setLoggedIn(response.ok); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const navItems = [
     { name: "Home", path: "/" },
@@ -51,9 +61,9 @@ const Navbar = () => {
 
       <button
         className="bg-orange-500 px-6 py-3 rounded-md hover:bg-orange-600 transition"
-        onClick={() => navigate("/login")}
+        onClick={() => navigate(loggedIn ? "/homepage" : "/login")}
       >
-        Login
+        {loggedIn ? "My Dashboard" : "Login"}
       </button>
     </header>
   );

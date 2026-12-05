@@ -13,7 +13,7 @@ const router = express.Router();
 // What anyone holding a tracking code may see: no name, email or description.
 const PUBLIC_FIELDS = ["grievanceCode", "department", "category", "subcategory", "currentStatus", "createdAt", "updatedAt"];
 // Staff-only details hidden from the citizen's own view.
-const STAFF_ONLY_FIELDS = ["isSpam", "spamScore", "spamReasons"];
+const STAFF_ONLY_FIELDS = ["isSpam", "spamScore", "spamReasons", "aiSummary", "aiSummaryAt"];
 
 function text(value) {
     return typeof value === "string" ? value.trim() : "";

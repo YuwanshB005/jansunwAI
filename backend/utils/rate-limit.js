@@ -12,6 +12,8 @@ const RateLimitHit = mongoose.models.RateLimitHit || mongoose.model("RateLimitHi
 const LIMITS = {
     login: { limit: 5, windowMs: 15 * 60 * 1000, message: "Too many failed attempts. Try again in 15 minutes." },
     ai: { limit: 20, windowMs: 10 * 60 * 1000, message: "You have reached the AI assistant limit. Try again in a few minutes." },
+    // Staff AI (summaries and both chats), per staff account.
+    staffAi: { limit: 60, windowMs: 10 * 60 * 1000, message: "You have reached the AI assistant limit. Try again in a few minutes." },
     contact: { limit: 3, windowMs: 60 * 60 * 1000, message: "You have sent several messages already. Please try again later." },
 };
 

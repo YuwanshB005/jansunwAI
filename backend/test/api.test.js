@@ -87,7 +87,7 @@ describe("JansunwAI backend", { skip: !hasMongod && "mongod is not installed and
             if (String(url).startsWith("https://generativelanguage.googleapis.com/")) {
                 const body = JSON.parse(options.body);
                 geminiRequests.push(body);
-                const question = body.contents[0].parts.at(-1).text;
+                const question = body.contents.at(-1).parts.at(-1).text;
                 return Response.json({ candidates: [{ content: { parts: [{ text: `Answer to: ${question}` }] } }] });
             }
             return realFetch(url, options);
@@ -573,42 +573,122 @@ describe("JansunwAI backend", { skip: !hasMongod && "mongod is not installed and
     });
 
     describe("AI features", () => {
-        test("the analyzer needs a staff session", async () => {
-            assert.equal((await call("POST", "/api/analyzer/init_rag", { raw: form("pdf_files", [[pdf, "a.pdf"]]) })).status, 401);
-            const asCitizen = await call("POST", "/api/analyzer/ask_question", { cookie: token, body: { query: "hi" } });
+        const grievances = () => mongoose.connection.db.collection("grievances");
+        const summaryOf = (code, staff, body = {}) =>
+            call("POST", `/api/analyzer/grievance/${code}/summary`, { staff, body });
+
+        test("staff AI needs a staff session from the grievance's department", async () => {
+            const { grievanceCode } = await grievances().findOne({ department: "Posts" });
+            assert.equal((await summaryOf(grievanceCode, undefined)).status, 401);
+            const asCitizen = await call("POST", `/api/analyzer/grievance/${grievanceCode}/summary`, { cookie: token, body: {} });
             assert.equal(asCitizen.status, 401);
+            assert.equal((await summaryOf(grievanceCode, healthStaff)).status, 404);
+            const chat = await call("POST", `/api/analyzer/grievance/${grievanceCode}/chat`, { staff: healthStaff, body: { question: "Who?" } });
+            assert.equal(chat.status, 404);
         });
 
-        test("the analyzer asks for a PDF before answering", async () => {
-            const response = await call("POST", "/api/analyzer/ask_question", { staff: healthStaff, body: { query: "What is this?" } });
-            assert.equal(response.status, 400);
-            assert.ok(response.json.detail);
-            const notPdf = await call("POST", "/api/analyzer/init_rag", { staff: healthStaff, raw: form("pdf_files", [["hello", "a.pdf"]]) });
+        test("a summary reads the attached PDF, is stored, and is hidden from the citizen", async () => {
+            const { grievanceCode } = await grievances().findOne({ department: "Posts", fileName: { $exists: true } });
+            const first = await summaryOf(grievanceCode, postsStaff);
+            assert.equal(first.status, 200);
+            const request = geminiRequests.at(-1);
+            assert.match(request.systemInstruction.parts[0].text, /summarise citizen grievances/);
+            const [document, details] = request.contents.at(-1).parts;
+            assert.equal(Buffer.from(document.inlineData.data, "base64").toString(), pdf.toString());
+            assert.match(details.text, new RegExp(`Grievance ${grievanceCode}`));
+            assert.match(details.text, /Description: Letter lost in transit/);
+            assert.doesNotMatch(details.text, /example\.test/i, "no complainant email");
+            assert.equal(first.json.summary, `Answer to: ${details.text}`);
+
+            const sent = geminiRequests.length;
+            const again = await summaryOf(grievanceCode, postsStaff);
+            assert.equal(again.json.summary, first.json.summary);
+            assert.equal(geminiRequests.length, sent, "the stored summary is reused");
+            const asStaff = await call("GET", `/grievance/grievanceCode/${grievanceCode}`, { staff: postsStaff });
+            assert.equal(asStaff.json.aiSummary, first.json.summary);
+            const asCitizen = await call("GET", `/grievance/grievanceCode/${grievanceCode}`, { cookie: token });
+            assert.equal(asCitizen.json.aiSummary, undefined);
+        });
+
+        test("possible spam is summarised only when the officer asks", async () => {
+            const { grievanceCode } = await grievances().findOne({ department: "Posts", isSpam: true });
+            const skipped = await summaryOf(grievanceCode, postsStaff);
+            assert.deepEqual(skipped.json, { summary: null, skipped: "spam" });
+            const forced = await summaryOf(grievanceCode, postsStaff, { includeSpam: true });
+            assert.equal(forced.status, 200);
+            assert.match(forced.json.summary, /^Answer to: /);
+        });
+
+        test("the grievance chat sends the grievance, its PDF, added PDFs and the conversation", async () => {
+            const { grievanceCode } = await grievances().findOne({ department: "Posts", fileName: { $exists: true } });
+            const extraPdf = Buffer.from("%PDF-1.4\n% inspection report\n");
+            const notPdf = await call("POST", `/api/analyzer/grievance/${grievanceCode}/documents`,
+                { staff: postsStaff, raw: form("pdf_files", [["hello", "a.pdf"]]) });
             assert.equal(notPdf.status, 400);
-            assert.ok(notPdf.json.message);
-        });
+            const added = await call("POST", `/api/analyzer/grievance/${grievanceCode}/documents`,
+                { staff: postsStaff, raw: form("pdf_files", [[extraPdf, "report.pdf"]]) });
+            assert.equal(added.status, 200);
 
-        test("the analyzer answers from the PDF stored for that session only", async () => {
-            const init = await call("POST", "/api/analyzer/init_rag", { staff: postsStaff, raw: form("pdf_files", [[pdf, "a.pdf"]]) });
-            assert.equal(init.status, 200);
-            const stored = await mongoose.connection.db.collection("analyzersessions").findOne({});
-            assert.ok(stored.expiresAt > new Date());
-            const response = await call("POST", "/api/analyzer/ask_question",
-                { staff: postsStaff, body: { query: "Who is the complainant?" } });
+            const history = [
+                { role: "user", text: "What was lost?" },
+                { role: "assistant", text: "A letter." },
+            ];
+            const response = await call("POST", `/api/analyzer/grievance/${grievanceCode}/chat`,
+                { staff: postsStaff, body: { question: "When was it filed?", history } });
             assert.equal(response.status, 200);
-            assert.equal(response.json.answer, "Answer to: Who is the complainant?");
-            const sent = geminiRequests.at(-1).contents[0].parts;
-            assert.equal(sent[0].inlineData.mimeType, "application/pdf");
-            assert.equal(Buffer.from(sent[0].inlineData.data, "base64").toString(), pdf.toString());
-            const other = await call("POST", "/api/analyzer/ask_question", { staff: healthStaff, body: { query: "Who?" } });
-            assert.equal(other.status, 400);
+            assert.equal(response.json.answer, "Answer to: When was it filed?");
+            const request = geminiRequests.at(-1);
+            assert.match(request.systemInstruction.parts[0].text, new RegExp(`Grievance ${grievanceCode}`));
+            assert.deepEqual(request.contents.slice(0, 2), [
+                { role: "user", parts: [{ text: "What was lost?" }] },
+                { role: "model", parts: [{ text: "A letter." }] },
+            ]);
+            const parts = request.contents.at(-1).parts;
+            assert.deepEqual(parts.map((part) => part.inlineData && Buffer.from(part.inlineData.data, "base64").toString()),
+                [pdf.toString(), extraPdf.toString(), undefined]);
+
+            // Added PDFs belong to that grievance only.
+            const other = await grievances().findOne({ department: "Posts", fileName: { $exists: false } });
+            await call("POST", `/api/analyzer/grievance/${other.grievanceCode}/chat`, { staff: postsStaff, body: { question: "Status?" } });
+            assert.deepEqual(geminiRequests.at(-1).contents.at(-1).parts, [{ text: "Status?" }]);
+
+            const bad = await call("POST", `/api/analyzer/grievance/${grievanceCode}/chat`,
+                { staff: postsStaff, body: { question: "q", history: "nope" } });
+            assert.equal(bad.status, 400);
         });
 
-        test("the analyzer refuses PDFs over 4 MB in total", async () => {
+        test("added PDFs may total at most 4 MB", async () => {
+            const { grievanceCode } = await grievances().findOne({ department: "Posts" });
             const half = Buffer.concat([pdf, Buffer.alloc(2.5 * 1024 * 1024)]);
-            const response = await call("POST", "/api/analyzer/init_rag",
+            const response = await call("POST", `/api/analyzer/grievance/${grievanceCode}/documents`,
                 { staff: postsStaff, raw: form("pdf_files", [[half, "a.pdf"], [half, "b.pdf"]]) });
             assert.equal(response.status, 413);
+        });
+
+        test("Ask AI answers from the officer's own department only", async () => {
+            const posts = await grievances().find({ department: "Posts" }).toArray();
+            const response = await call("POST", "/api/analyzer/department/chat",
+                { staff: postsStaff, body: { question: "Which grievance is oldest?" } });
+            assert.equal(response.status, 200);
+            const system = geminiRequests.at(-1).systemInstruction.parts[0].text;
+            assert.match(system, /Department: Posts/);
+            for (const grievance of posts) assert.ok(system.includes(grievance.grievanceCode));
+            assert.match(system, /possible spam/);
+            assert.doesNotMatch(system, /example\.test/i, "no complainant emails");
+
+            await call("POST", "/api/analyzer/department/chat", { staff: healthStaff, body: { question: "How many?" } });
+            const healthSystem = geminiRequests.at(-1).systemInstruction.parts[0].text;
+            assert.match(healthSystem, /Department: Health & Family Welfare/);
+            for (const grievance of posts) assert.ok(!healthSystem.includes(grievance.grievanceCode));
+        });
+
+        test("staff AI is limited to 60 requests per 10 minutes per officer", async () => {
+            const { _id } = await mongoose.connection.db.collection("staffs").findOne({ email: "health@example.test" });
+            await mongoose.connection.db.collection("ratelimithits").insertMany(
+                Array.from({ length: 60 }, () => ({ key: `staffAi:${_id}`, at: new Date() })));
+            const limited = await call("POST", "/api/analyzer/department/chat", { staff: healthStaff, body: { question: "q" } });
+            assert.equal(limited.status, 429);
+            assert.equal((await call("POST", "/api/analyzer/department/chat", { staff: postsStaff, body: { question: "q" } })).status, 200);
         });
 
         test("the chatbot needs a citizen login and is rate limited per user", async () => {
@@ -620,6 +700,26 @@ describe("JansunwAI backend", { skip: !hasMongod && "mongod is not installed and
             const limited = await call("POST", "/api/ai/chat", { cookie: otherToken, body: { question: "q" } });
             assert.equal(limited.status, 429);
             assert.equal((await call("POST", "/api/ai/chat", { cookie: token, body: { question: "q" } })).status, 200);
+        });
+
+        test("the chatbot sends earlier turns so follow-up questions have context", async () => {
+            const history = [
+                { role: "user", text: "My passport is delayed." },
+                { role: "assistant", text: "File it with the Ministry of External Affairs." },
+            ];
+            const answer = await call("POST", "/api/ai/chat", { cookie: token, body: { question: "How long does it take?", history } });
+            assert.equal(answer.status, 200);
+            assert.deepEqual(geminiRequests.at(-1).contents, [
+                { role: "user", parts: [{ text: "My passport is delayed." }] },
+                { role: "model", parts: [{ text: "File it with the Ministry of External Affairs." }] },
+                { role: "user", parts: [{ text: "How long does it take?" }] },
+            ]);
+            const system = geminiRequests.at(-1).systemInstruction.parts[0].text;
+            assert.match(system, /- Posts: Delivery \(Not delivered, Delayed delivery, Wrong delivery, Other\)/);
+            assert.match(system, /- Health & Family Welfare: Hospital services/);
+            assert.match(system, /Lodge Public Grievance/);
+            const bad = await call("POST", "/api/ai/chat", { cookie: token, body: { question: "q", history: [{ role: "system", text: "x" }] } });
+            assert.equal(bad.status, 400);
         });
     });
 

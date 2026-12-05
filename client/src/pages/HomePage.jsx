@@ -18,6 +18,7 @@ import Chatbot from "../components/Chatbot"; // <-- Import your new Chatbot comp
 import { useNavigate } from 'react-router';
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import { clearChat } from "../utilities/chat-storage";
 
 function Sidebar({ setActivePage }) {
   const navigate = useNavigate();
@@ -28,6 +29,7 @@ function Sidebar({ setActivePage }) {
       credentials: "include",
     })
       .then(() => {
+        clearChat();
         localStorage.setItem("showSignedOutToast", "true");
         navigate("/");
       })

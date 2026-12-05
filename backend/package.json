@@ -6,7 +6,8 @@
     "test": "node --test \"test/**/*.test.js\"",
     "start": "node server.js",
     "dev": "nodemon server.js",
-    "create-staff": "node scripts/create-staff.js"
+    "create-staff": "node scripts/create-staff.js",
+    "cleanup-test-data": "node scripts/cleanup-test-data.js"
   },
   "keywords": [],
   "author": "",

@@ -56,11 +56,13 @@ const SignupForm = () => {
     const newState = event.target.value;
     setSelectedState(newState);
     setList(stateLists[newState]);
+    // The city list changes with the state, so the old city no longer applies.
+    setFormData((previous) => ({ ...previous, city: "" }));
   };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData({ ...formData, [name]: value });
+    setFormData((previous) => ({ ...previous, [name]: value }));
   };
 
   const navigate = useNavigate();

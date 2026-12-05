@@ -30,6 +30,9 @@ const GrievanceSchema = new mongoose.Schema({
   spamScore: Number,
   spamReasons: [String],
   aiResolved: { type: Boolean, default: false },
+  // Short AI summary for staff, made the first time staff open the grievance.
+  aiSummary: { type: String, maxlength: 3000 },
+  aiSummaryAt: Date,
   description: { type: String, required: true, trim: true, maxlength: 5000 },
   fileName: { type: String, trim: true, maxlength: 200 },
   currentStatus: { type: String, enum: STATUSES, default: "Complaint Filed" },

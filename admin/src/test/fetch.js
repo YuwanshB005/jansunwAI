@@ -10,7 +10,7 @@ export function mockFetch(routes) {
     calls.push({ key, url, init });
     const handler = routes[key];
     if (!handler) throw new Error(`Unexpected request: ${key}`);
-    const [status, body] = typeof handler === "function" ? handler(init) : handler;
+    const [status, body] = typeof handler === "function" ? await handler(init) : handler;
     return new Response(JSON.stringify(body ?? {}), { status, headers: { "Content-Type": "application/json" } });
   });
   vi.stubGlobal("fetch", fetchMock);

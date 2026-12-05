@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import toast, { Toaster } from "react-hot-toast"; // For notifications
+import { clearChat } from "../utilities/chat-storage";
 
 const GrievanceForm = () => {
   const { department } = useParams();
@@ -12,16 +13,30 @@ const GrievanceForm = () => {
   const [file, setFile] = useState(null);
   const [categories, setCategories] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  // null while checking the session; then the logged-in citizen.
+  const [account, setAccount] = useState(null);
   const navigate = useNavigate();
 
-  // Filing needs an account: send visitors to the login page first.
+  // Filing needs an account: send visitors to the login page first, and show
+  // logged-in citizens which account the grievance will be filed under.
   useEffect(() => {
     let active = true;
     fetch("/api/local/user/username", { credentials: "include" })
-      .then((response) => { if (active && response.status === 401) navigate("/login"); })
-      .catch(() => {});
+      .then(async (response) => {
+        if (!active) return;
+        if (response.status === 401) return navigate("/login");
+        setAccount(response.ok ? await response.json() : {});
+      })
+      // The server still refuses unauthenticated submissions.
+      .catch(() => { if (active) setAccount({}); });
     return () => { active = false; };
   }, [navigate]);
+
+  async function logOut() {
+    await fetch("/api/local/user/logout", { credentials: "include" }).catch(() => {});
+    clearChat();
+    navigate("/login");
+  }
 
   // Each department has its own categories and subcategories.
   useEffect(() => {
@@ -130,6 +145,15 @@ const GrievanceForm = () => {
             Submit Your Grievance
           </h1>
 
+          {account?.email && (
+            <p className="text-center text-gray-600 mb-6">
+              Filing as <span className="font-semibold">{account.name}</span> ({account.email}).{" "}
+              <button type="button" onClick={logOut} className="text-blue-700 underline">
+                Not you? Log out
+              </button>
+            </p>
+          )}
+
           {/* Department Name (Read-only) */}
           <div className="mb-6">
             <label className="block text-lg font-semibold text-gray-700 mb-2">
@@ -232,7 +256,7 @@ const GrievanceForm = () => {
           <div className="flex justify-center">
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || !account}
               className=" w-[23vw] bg-gradient-to-r from-[#ffb703] to-[#fb8500] text-white px-6 py-3 text-white py-3 rounded-full font-semibold shadow-md hover:shadow-lg hover:cursor-pointer transition-all duration-300"
             >
               Submit Grievance

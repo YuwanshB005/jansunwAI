@@ -10,6 +10,7 @@ const Quotes = lazy(() => import("./pages/Quotes"));
 const GrievanceDetail = lazy(() => import("./pages/GrievanceDetail"));
 const Staff = lazy(() => import("./pages/Staff"));
 const Messages = lazy(() => import("./pages/Messages"));
+const AskAI = lazy(() => import("./pages/AskAI"));
 
 // Dashboard pages render only for a logged-in staff member; anyone else is
 // sent to the login page. `adminOnly` pages need an all-departments account.
@@ -51,6 +52,7 @@ function App() {
                 <Route path="/clients" element={<Layout><Clients /></Layout>} />
                 <Route path="/quotes" element={<Layout><Quotes /></Layout>} />
                 <Route path="/grievance/:grievanceCode" element={<Layout><GrievanceDetail /></Layout>} />
+                <Route path="/ask-ai" element={<Layout><AskAI /></Layout>} />
                 <Route path="/staff" element={<Layout adminOnly><Staff /></Layout>} />
                 <Route path="/messages" element={<Layout adminOnly><Messages /></Layout>} />
                 <Route path="*" element={<Navigate to="/clients" replace />} />
