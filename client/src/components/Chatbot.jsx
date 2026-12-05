@@ -7,15 +7,26 @@ import { loadChat, saveChat } from "../utilities/chat-storage";
 // Only the latest turns go back to the server; it keeps the last 20 too.
 const HISTORY_SENT = 20;
 
-// Convert Markdown-style answers to safe HTML.
+// Convert the assistant's light Markdown (bold, italics, "-" or "*" bullets)
+// to safe HTML: consecutive bullet lines become one list.
 function formatResponse(text) {
-  return DOMPurify.sanitize(
-    text
-      .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>") // **bold**
-      .replace(/\*(.*?)\*/g, "<em>$1</em>") // *italic*
-      .replace(/- (.*?)\n/g, "<li>$1</li>") // "- " list items
-      .replace(/\n/g, "<br>") // line breaks
-  );
+  const inline = (line) => line
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, "$1<em>$2</em>");
+  const html = [];
+  let list = [];
+  const flush = () => {
+    if (list.length) html.push(`<ul class="my-1 list-disc space-y-1 pl-5">${list.map((item) => `<li>${inline(item)}</li>`).join("")}</ul>`);
+    list = [];
+  };
+  for (const line of text.split("\n")) {
+    const bullet = line.match(/^\s*[-*•]\s+(.*)$/);
+    if (bullet) { list.push(bullet[1]); continue; }
+    flush();
+    if (line.trim()) html.push(`<p>${inline(line)}</p>`);
+  }
+  flush();
+  return DOMPurify.sanitize(html.join(""));
 }
 
 async function callLocalAI(path, body, type) {
@@ -176,7 +187,7 @@ const Chatbot = () => {
             ) : (
               <div key={index} className="flex items-start gap-3">
                 <span className="mt-0.5 flex h-8 w-8 flex-none items-center justify-center rounded-full bg-[#efe9ff] text-[#6a46d1]"><Sparkles size={15} aria-hidden /></span>
-                <div className="max-w-[85%] leading-relaxed whitespace-pre-wrap"
+                <div className="max-w-[85%] space-y-2 leading-relaxed"
                   dangerouslySetInnerHTML={{ __html: formatResponse(message.text) }} />
               </div>
             )

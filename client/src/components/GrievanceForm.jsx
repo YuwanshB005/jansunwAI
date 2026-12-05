@@ -30,7 +30,8 @@ const GrievanceForm = () => {
     fetch("/api/local/user/username", { credentials: "include" })
       .then(async (response) => {
         if (!active) return;
-        if (response.status === 401) return navigate("/login");
+        // 401: no session; 404: the session belongs to an account that no longer exists.
+        if (response.status === 401 || response.status === 404) return navigate("/login");
         setAccount(response.ok ? await response.json() : {});
       })
       // The server still refuses unauthenticated submissions.
