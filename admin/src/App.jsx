@@ -1,6 +1,6 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { BrowserRouter as Router, Route, Routes, Navigate, useNavigate } from "react-router-dom";
-import Sidebar from "./components/Sidebar";
+import Sidebar, { CloseButton } from "./components/Sidebar";
 import Header from "./components/Header";
 import Clients from "./pages/Clients";
 import Login from "./components/login";
@@ -17,6 +17,8 @@ const AskAI = lazy(() => import("./pages/AskAI"));
 const Layout = ({ children, adminOnly = false }) => {
     const navigate = useNavigate();
     const [staff, setStaff] = useState(null);
+    const [drawerOpen, setDrawerOpen] = useState(false);
+    const closeDrawer = useCallback(() => setDrawerOpen(false), []);
 
     useEffect(() => {
         let active = true;
@@ -31,13 +33,27 @@ const Layout = ({ children, adminOnly = false }) => {
     if (adminOnly && !staff.canManageStaff) return <Navigate to="/clients" replace />;
 
     return (
-        <div className="flex h-screen bg-gray-100">
-            <Sidebar staff={staff} />
-            <div className="flex-1 flex flex-col overflow-y-auto">
-                <Header staff={staff} />
-                <div className="p-6">
-                    <Suspense fallback={<p className="text-center text-gray-500">Loading…</p>}>{children}</Suspense>
+        <div className="min-h-screen lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
+            <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:font-semibold">
+                Skip to main content
+            </a>
+            <aside className="sticky top-0 hidden h-screen lg:block"><Sidebar staff={staff} /></aside>
+            {drawerOpen && (
+                <div className="fixed inset-0 z-40 lg:hidden">
+                    <div className="absolute inset-0 bg-night/60" onClick={closeDrawer} aria-hidden />
+                    <div className="absolute inset-y-0 left-0 w-[86%] max-w-[290px]" role="dialog" aria-modal="true" aria-label="Menu">
+                        <Sidebar staff={staff} onNavigate={closeDrawer} />
+                        <CloseButton onClick={closeDrawer} />
+                    </div>
                 </div>
+            )}
+            <div className="flex min-h-screen min-w-0 flex-col">
+                <Header staff={staff} onMenu={() => setDrawerOpen(true)} />
+                <main id="main" className="flex-1 px-4 py-8 sm:px-8">
+                    <div className="mx-auto w-full max-w-[1240px]">
+                        <Suspense fallback={<p className="text-sub">Loading…</p>}>{children}</Suspense>
+                    </div>
+                </main>
             </div>
         </div>
     );

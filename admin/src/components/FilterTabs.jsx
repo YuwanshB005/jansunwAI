@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Search } from "lucide-react";
 
 const TABS = ["All", "Complaint Filed", "Under Review", "Investigation", "Resolution Provided", "Rejected", "Possible spam"];
 
@@ -24,34 +25,24 @@ const FilterTabs = ({ grievances, setFilteredGrievances }) => {
   }, [grievances, selectedTab, query, setFilteredGrievances]);
 
   return (
-    <div className="flex flex-col lg:flex-row justify-between items-center mb-6 gap-4">
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2 bg-gray-100 p-2 rounded-lg shadow-md ">
-        {TABS.map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setSelectedTab(tab)}
-            className={`py-2 px-4 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
-              selectedTab === tab
-                ? "bg-gray-900 text-white shadow-lg"
-                : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
+    <div className="mb-5 flex flex-col-reverse gap-4">
+      <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-1.5">
+        {TABS.map((tab) => {
+          const count = grievances.filter((g) => matchesTab(g, tab)).length;
+          const selected = selectedTab === tab;
+          return (
+            <button key={tab} type="button" onClick={() => setSelectedTab(tab)} aria-pressed={selected}
+              className={`cursor-pointer rounded-md border px-3 py-1.5 font-semibold ${selected
+                ? "border-night bg-night text-white" : "border-line bg-white text-text hover:border-line-strong"}`}>
+              {tab} <span className={`ml-1 tabular-nums ${selected ? "text-white/75" : "text-sub"}`}>{count}</span>
+            </button>
+          );
+        })}
       </div>
-
-      {/* Search Bar */}
-      <div className="relative w-full lg:w-80">
-        <input
-          type="text"
-          placeholder="🔍 Search grievances..."
-          aria-label="Search grievances"
-          className="w-full p-3 pl-10 text-sm bg-white border border-gray-300 rounded-lg shadow-md focus:outline-none focus:ring-2 focus:ring-gray-800"
-          value={query}
-          onChange={(e) => setQuery(e.target.value.trim().toLowerCase())}
-        />
+      <div className="relative w-full max-w-md">
+        <Search size={18} aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sub" />
+        <input type="search" aria-label="Search grievances" placeholder="Name, email or registration number"
+          className="field pl-10" value={query} onChange={(e) => setQuery(e.target.value.trim().toLowerCase())} />
       </div>
     </div>
   );

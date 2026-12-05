@@ -1,4 +1,4 @@
-"""Local launcher for the original JansunwAI stack."""
+"""Local launcher for the original Jansunwai stack."""
 
 import fcntl
 import hashlib
@@ -133,7 +133,7 @@ def terminate(pids):
 
 
 def free_ports(strict):
-    """Stop leftover JansunwAI processes on the service ports (e.g. a manual `npm run dev`)."""
+    """Stop leftover Jansunwai processes on the service ports (e.g. a manual `npm run dev`)."""
     stray, foreign = set(), []
     for name, (port, _) in SERVICES.items():
         for pid in listening_pids(port):
@@ -143,7 +143,7 @@ def free_ports(strict):
             else:
                 foreign.append(f"Port {port} ({name}) is used by another program: PID {pid} {command[:100]}")
     if stray:
-        print(f"Stopping {len(stray)} leftover JansunwAI process(es) on the service ports.", flush=True)
+        print(f"Stopping {len(stray)} leftover Jansunwai process(es) on the service ports.", flush=True)
         terminate(stray)
     if foreign:
         message = "\n".join(foreign)
@@ -181,7 +181,7 @@ def print_urls():
 
 def start():
     if supervisor_is_running(read_state()):
-        print("JansunwAI is already running; restarting it.", flush=True)
+        print("Jansunwai is already running; restarting it.", flush=True)
     stop(quiet=True)
     free_ports(strict=True)
     check_ports()
@@ -199,11 +199,11 @@ def start():
         deadline = time.monotonic() + 120
         while child.poll() is None and time.monotonic() < deadline:
             if ready():
-                print("JansunwAI is running.")
+                print("Jansunwai is running.")
                 print_urls()
                 return
             time.sleep(0.3)
-        raise RuntimeError(f"JansunwAI did not start. Check the service logs in {RUN}.")
+        raise RuntimeError(f"Jansunwai did not start. Check the service logs in {RUN}.")
     except (RuntimeError, KeyboardInterrupt):
         stop(quiet=True)
         raise
@@ -222,7 +222,7 @@ def stop(quiet=False):
     STATE.unlink(missing_ok=True)
     if not quiet:
         free_ports(strict=False)
-        print("JansunwAI stopped." if was_running else "JansunwAI is stopped.")
+        print("Jansunwai stopped." if was_running else "Jansunwai is stopped.")
 
 
 def service_commands():

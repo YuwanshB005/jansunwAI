@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Mail } from "lucide-react";
+import PageTitle from "../ui/PageTitle";
 
 // Messages sent from the citizen app's Contact page (newest first).
 const Messages = () => {
@@ -14,25 +16,27 @@ const Messages = () => {
   }, []);
 
   return (
-    <div className="container mx-auto px-4">
-      <h2 className="text-3xl font-bold text-gray-800 mb-6">✉️ Contact messages</h2>
+    <div className="max-w-4xl">
+      <PageTitle icon={Mail} title="Contact messages" lede="Questions sent from the citizen site's Contact page, newest first. Reply by email." />
       {messages === null ? (
-        <p className="text-gray-500">Loading…</p>
+        <p className="text-sub">Loading messages…</p>
       ) : messages.length === 0 ? (
-        <p className="text-gray-500">No messages yet.</p>
+        <p className="alert alert-info">No messages yet. They appear here when someone uses the Contact page.</p>
       ) : (
         <ul className="space-y-4">
           {messages.map((message) => (
-            <li key={message._id} className="bg-white p-5 rounded-lg shadow">
-              <div className="flex flex-wrap justify-between gap-2 text-sm text-gray-600">
-                <span>
-                  <strong className="text-gray-800">{message.name}</strong> ·{" "}
-                  <a className="text-blue-600 underline" href={`mailto:${message.email}`}>{message.email}</a>
-                  {message.phone && ` · ${message.phone}`}
-                </span>
-                <span>{new Date(message.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
+            <li key={message._id} className="card p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                <p className="font-bold">{message.name}</p>
+                <p className="text-sub tabular-nums" style={{ fontSize: "0.9rem" }}>
+                  {new Date(message.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                </p>
               </div>
-              <p className="mt-3 text-gray-800 whitespace-pre-wrap">{message.message}</p>
+              <p className="mt-0.5">
+                <a href={`mailto:${message.email}`}>{message.email}</a>
+                {message.phone && <span className="text-sub">, {message.phone}</span>}
+              </p>
+              <p className="mt-3 border-t border-line pt-3 whitespace-pre-wrap">{message.message}</p>
             </li>
           ))}
         </ul>

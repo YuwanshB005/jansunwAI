@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { Users } from "lucide-react";
+import PageTitle from "../ui/PageTitle";
 
-const INPUT = "w-full p-3 text-sm bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-800";
 const EMPTY = { name: "", email: "", department: "", password: "" };
 const MIN_PASSWORD = 10;
 
@@ -27,7 +28,7 @@ const Staff = () => {
     fetch("/api/local/staff", { credentials: "include" })
       .then((response) => (response.ok ? response.json() : Promise.reject(response)))
       .then(setStaff)
-      .catch(() => setError("Could not load staff accounts."));
+      .catch(() => setError("Staff accounts could not be loaded. Reload the page to try again."));
   }, []);
 
   useEffect(() => {
@@ -74,59 +75,70 @@ const Staff = () => {
   };
 
   return (
-    <div className="container mx-auto px-4">
-      <h2 className="text-3xl font-bold text-gray-800 mb-6">👥 Staff</h2>
+    <div>
+      <PageTitle icon={Users} title="Staff" lede="Officer accounts. Each officer sees only their department's grievances; administrators see the Staff and Messages pages too." />
 
-      <form onSubmit={addStaff} className="bg-white p-6 rounded-lg shadow-lg mb-6 grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
-        <label className="text-sm font-medium text-gray-700">Name
-          <input className={INPUT} value={form.name} onChange={update("name")} required maxLength={100} />
-        </label>
-        <label className="text-sm font-medium text-gray-700">Email
-          <input className={INPUT} type="email" value={form.email} onChange={update("email")} required />
-        </label>
-        <label className="text-sm font-medium text-gray-700">Department
-          <select className={INPUT} value={form.department} onChange={update("department")} required>
-            <option value="">Choose</option>
-            <option value="all">All departments (administrator)</option>
-            {departments.map((department) => (
-              <option key={department.key} value={department.key}>{department.name}</option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm font-medium text-gray-700">Password
-          <input className={INPUT} type="password" value={form.password} onChange={update("password")}
-            required minLength={MIN_PASSWORD} autoComplete="new-password" />
-        </label>
-        <button type="submit" className="bg-green-600 hover:bg-green-700 text-white px-4 py-3 rounded-lg font-semibold">
-          Add staff
-        </button>
-      </form>
-      {error && <p role="alert" className="text-red-600 mb-4">{error}</p>}
-
-      <div className="overflow-x-auto bg-white shadow-lg rounded-lg">
-        <table className="min-w-full border-collapse rounded-lg">
-          <thead className="bg-gray-800 text-white">
-            <tr>
-              {["Name", "Email", "Department", "Status", "Actions"].map((header) => (
-                <th key={header} className="py-3 px-4 text-left font-medium">{header}</th>
+      <section className="card mb-8 p-6" aria-labelledby="add-staff">
+        <h2 id="add-staff" className="text-lg font-bold">Add an officer</h2>
+        <form onSubmit={addStaff} className="mt-4 grid items-end gap-4 md:grid-cols-2 xl:grid-cols-[1fr_1fr_1.2fr_1fr_auto]">
+          <div>
+            <label htmlFor="staff-name" className="label">Name</label>
+            <input id="staff-name" className="field" value={form.name} onChange={update("name")} required maxLength={100} />
+          </div>
+          <div>
+            <label htmlFor="staff-new-email" className="label">Email</label>
+            <input id="staff-new-email" className="field" type="email" value={form.email} onChange={update("email")} required />
+          </div>
+          <div>
+            <label htmlFor="staff-new-department" className="label">Department</label>
+            <select id="staff-new-department" className="field" value={form.department} onChange={update("department")} required>
+              <option value="">Choose</option>
+              <option value="all">All departments (administrator)</option>
+              {departments.map((department) => (
+                <option key={department.key} value={department.key}>{department.name}</option>
               ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="staff-new-password" className="label">Starting password</label>
+            <input id="staff-new-password" className="field" type="password" value={form.password} onChange={update("password")}
+              required minLength={MIN_PASSWORD} autoComplete="new-password" aria-describedby="staff-new-password-hint" />
+          </div>
+          <button type="submit" className="btn btn-primary">Add staff</button>
+        </form>
+        <p id="staff-new-password-hint" className="mt-2 text-sub" style={{ fontSize: "0.9rem" }}>
+          Passwords need at least {MIN_PASSWORD} characters. Share it with the officer privately.
+        </p>
+        {error && <p role="alert" className="alert alert-error mt-4">{error}</p>}
+      </section>
+
+      <div className="overflow-x-auto rounded-lg border border-line bg-white">
+        <table className="table">
+          <thead>
+            <tr>
+              {["Name", "Email", "Department", "Status", "Actions"].map((header) => <th key={header} scope="col">{header}</th>)}
             </tr>
           </thead>
           <tbody>
-            {staff.map((member, index) => (
-              <tr key={member._id} className={`border-b ${index % 2 === 0 ? "bg-gray-50" : "bg-white"}`}>
-                <td className="py-3 px-4">{member.name}</td>
-                <td className="py-3 px-4">{member.email}</td>
-                <td className="py-3 px-4">{member.departmentName}</td>
-                <td className="py-3 px-4">{member.active ? "Active" : "Deactivated"}</td>
-                <td className="py-3 px-4 flex flex-wrap gap-2">
-                  <button onClick={() => setActive(member, !member.active)}
-                    className={`px-3 py-1 rounded text-white text-sm ${member.active ? "bg-red-600 hover:bg-red-700" : "bg-green-600 hover:bg-green-700"}`}>
-                    {member.active ? "Deactivate" : "Activate"}
-                  </button>
-                  <button onClick={() => resetPassword(member)} className="px-3 py-1 rounded bg-gray-700 hover:bg-gray-800 text-white text-sm">
-                    Reset password
-                  </button>
+            {staff.map((member) => (
+              <tr key={member._id}>
+                <td className="font-semibold">{member.name}</td>
+                <td>{member.email}</td>
+                <td>{member.departmentName}</td>
+                <td>
+                  <span className={`inline-block rounded px-2 py-0.5 font-semibold ${member.active ? "bg-ok-wash text-ok" : "bg-idle-wash text-idle"}`}
+                    style={{ fontSize: "0.88rem" }}>
+                    {member.active ? "Active" : "Deactivated"}
+                  </span>
+                </td>
+                <td>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => setActive(member, !member.active)}
+                      className={`btn py-1.5 ${member.active ? "btn-danger" : "btn-outline"}`}>
+                      {member.active ? "Deactivate" : "Activate"}
+                    </button>
+                    <button type="button" onClick={() => resetPassword(member)} className="btn btn-ghost py-1.5">Reset password</button>
+                  </div>
                 </td>
               </tr>
             ))}

@@ -23,16 +23,16 @@ router.use(checkLogin, asyncHandler(async (req, res, next) => {
 // What the chatbot knows about this portal, built from the same department
 // list the grievance form uses so the two always agree.
 const PORTAL_GUIDE = [
-    "This portal is JansunwAI. Citizens file a grievance from their dashboard: open "
-        + "\"Lodge Public Grievance\", choose a department card, then pick a main category and a subcategory, "
+    "This portal is Jansunwai. Citizens file a grievance from their dashboard: open "
+        + "\"File a grievance\", choose the department, then pick a main category and a subcategory, "
         + "describe the problem, and optionally attach a PDF of up to 4 MB. Each grievance gets a code "
-        + "starting with GRV- that can be tracked under \"Check Status\".",
+        + "starting with GRV- that can be tracked under \"Track a grievance\", with or without logging in.",
     "These are the only departments on this portal, with their main categories and subcategories:",
     ...DEPARTMENT_LIST.map(({ name, categories }) => `- ${name}: ${Object.entries(categories)
         .map(([category, subcategories]) => `${category} (${subcategories.join(", ")})`).join("; ")}`),
     "When the citizen asks where or how to file, name the exact department, main category and subcategory "
         + "from this list, spelled as above. Never invent a department or category.",
-    "If nothing on the list fits (for example an electricity bill), tell the citizen directly that JansunwAI "
+    "If nothing on the list fits (for example an electricity bill), tell the citizen directly that Jansunwai "
         + "has no department for it, and point them to where such complaints usually go, such as their state "
         + "electricity distribution company or the national CPGRAMS portal (pgportal.gov.in).",
     "When asked what to attach, name the documents that prove this citizen's particular problem, "

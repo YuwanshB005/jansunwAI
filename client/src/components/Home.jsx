@@ -1,171 +1,99 @@
-import { useState } from "react";
-import { motion } from "framer-motion";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { FilePlus2, Inbox, Radar } from "lucide-react";
+import PageHeader from "../ui/PageHeader";
+import StatusTag from "../ui/StatusTag";
+import { CLOSED_STATUSES } from "../ui/statuses";
+import { DEPARTMENTS } from "../ui/departments";
+import { useSession } from "../app/session";
 
+const PER_PAGE = 6;
+
+function formatDate(value) {
+  return new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
+// The citizen's own grievances: figures, then a list, newest first.
 export default function Home() {
-  
-  const [grievances, setGrievances] = useState([]);
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const entriesPerPage = 5;
-
-  // Calculate the index of the first and last entries for the current page
-  const indexOfLastEntry = currentPage * entriesPerPage;
-  const indexOfFirstEntry = indexOfLastEntry - entriesPerPage;
-  const currentEntries = grievances.slice(indexOfFirstEntry, indexOfLastEntry);
-
-  // Handle next and previous page actions
-  const nextPage = () => {
-    if (currentPage < Math.ceil(grievances.length / entriesPerPage)) {
-      setCurrentPage((prev) => prev + 1);
-    }
-  };
-
-  const prevPage = () => {
-    if (currentPage > 1) {
-      setCurrentPage((prev) => prev - 1);
-    }
-  };
-
-  // Dynamic card calculations
-  const totalGrievances = grievances.length;
-  const pendingGrievances = grievances.filter((g) => (g.currentStatus !== "Resolution Provided" && g.currentStatus !== "Rejected")).length;
-  const closedGrievances = totalGrievances - pendingGrievances;
-
-  // Array of card data for easy mapping + animation
-  const cardData = [
-    {
-      key: "total",
-      title: "Total Grievances Registered",
-      value: totalGrievances,
-      gradientClass: "from-indigo-500 to-indigo-600",
-    },
-    {
-      key: "pending",
-      title: "Number of Grievances Pending",
-      value: pendingGrievances,
-      gradientClass: "from-green-500 to-green-600",
-    },
-    {
-      key: "closed",
-      title: "Number of Grievances Closed",
-      value: closedGrievances,
-      gradientClass: "from-red-500 to-red-600",
-    },
-  ];
-
+  const { user } = useSession();
+  const [grievances, setGrievances] = useState(null);
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
-    const fetchGrievances = async () => {
-      const response = await fetch("/api/local/grievance", {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-      });
-      if (response.status === 200) {
-        const data = await response.json();
-        console.log(data);
-        setGrievances(data);
-      }
-    };
-    fetchGrievances();
+    let active = true;
+    fetch("/api/local/grievance", { credentials: "include" })
+      .then((response) => (response.ok ? response.json() : []))
+      .then((data) => { if (active) setGrievances(data); })
+      .catch(() => { if (active) setGrievances([]); });
+    return () => { active = false; };
   }, []);
 
+  const firstName = user?.name?.split(" ")[0];
+  const header = (
+    <PageHeader icon={Inbox} title={firstName ? `Hello, ${firstName}` : "My grievances"} lede="Every grievance you have filed, newest first." />
+  );
+
+  if (grievances === null) return <>{header}<p className="text-sub">Loading your grievances…</p></>;
+
+  const open = grievances.filter((g) => !CLOSED_STATUSES.includes(g.currentStatus)).length;
+  const pages = Math.max(1, Math.ceil(grievances.length / PER_PAGE));
+  const shown = grievances.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
   return (
-    <div className="min-h-screen bg-gray-100">
-      {/* Summary Cards */}
-      <div className="mt-10 mx-auto max-w-6xl grid grid-cols-1 sm:grid-cols-3 gap-5 px-5">
-        {cardData.map((card, index) => (
-          <motion.div
-            key={card.key}
-            // Initial and animate state for each card
-            initial={{ opacity: 0, y: 50 }}
-            animate={{ opacity: 1, y: 0 }}
-            // Stagger the animations with a small delay for each card
-            transition={{ duration: 0.5, delay: 0.2 * index }}
-            // Scale up on hover
-            whileHover={{ scale: 1.05 }}
-            className={`bg-gradient-to-r ${card.gradientClass} text-white p-6 rounded-xl shadow-xl cursor-pointer`}
-          >
-            <p className="text-3xl font-bold">{card.value}</p>
-            <p className="mt-2">{card.title}</p>
-          </motion.div>
+    <>
+      {header}
+      <dl className="mb-6 grid gap-3 sm:grid-cols-3">
+        {[["Filed", grievances.length, "text-text"], ["Open", open, "text-warn"], ["Closed", grievances.length - open, "text-ok"]].map(([label, value, tone]) => (
+          <div key={label} className="card p-5">
+            <dt className="text-sub" style={{ fontSize: "0.88rem" }}>{label}</dt>
+            <dd className={`nums mt-1 text-[2.2rem] leading-none font-bold ${tone}`}>{value}</dd>
+          </div>
         ))}
-      </div>
+      </dl>
 
-      {/* Grievances Table */}
-      <div className="mt-10 mx-auto max-w-6xl bg-white p-6 rounded-xl shadow-lg">
-        <h2 className="text-2xl font-bold mb-6">List of Grievances</h2>
-        <div className="overflow-x-auto">
-          <table className="table-auto w-full text-left border-collapse">
-            <thead className="bg-gray-800 text-white">
-              <tr>
-                <th className="p-3">Sn.</th>
-                <th className="p-3">Registration Number</th>
-                <th className="p-3">Received Date</th>
-                <th className="p-3">Grievance Description</th>
-                <th className="p-3">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {currentEntries.map((grievance, index) => (
-                <tr
-                  key={grievance.id}
-                  className={`border-b last:border-b-0 ${
-                    index % 2 === 0 ? "bg-gray-50" : "bg-white"
-                  } hover:bg-gray-100`}
-                >
-                  <td className="p-3">{indexOfFirstEntry + index + 1}</td>
-                  <td className="p-3">{grievance.grievanceCode}</td>
-                  <td className="p-3">{new Date(grievance.createdAt
-                    
-                  ).toISOString().split("T")[0]}</td>
-                  <td className="p-3">
-                    {(() => {
-                      const words = grievance.description.split(" ");
-                      return words.length > 3
-                        ? words.slice(0, 3).join(" ") + "..."
-                        : grievance.description;
-                    })()}
-                  </td>
-                  <td className="p-3 font-semibold">{grievance.currentStatus}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {grievances.length === 0 ? (
+        <div className="card p-10 text-center">
+          <span className="eyebrow-icon mx-auto bg-peacock-wash text-peacock-dark"><FilePlus2 size={20} aria-hidden /></span>
+          <h2 className="mt-4 text-xl font-bold">No grievances yet</h2>
+          <p className="mx-auto mt-1 max-w-sm text-sub">When you file one, it appears here with its status. It takes a few minutes.</p>
+          <Link to="/file" className="btn btn-primary mt-6">File your first grievance</Link>
         </div>
-
-        {/* Pagination */}
-        <div className="mt-5 flex justify-between items-center">
-          <button
-            onClick={prevPage}
-            disabled={currentPage === 1}
-            className={`px-4 py-2 rounded-md font-semibold transition-colors ${
-              currentPage === 1
-                ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                : "bg-blue-500 hover:bg-blue-600 text-white"
-            }`}
-          >
-            Prev
-          </button>
-          <p className="text-gray-700">
-            Page {currentPage} of {Math.max(1, Math.ceil(grievances.length / entriesPerPage))}
-          </p>
-          <button
-            onClick={nextPage}
-            disabled={currentPage === Math.ceil(grievances.length / entriesPerPage)}
-            className={`px-4 py-2 rounded-md font-semibold transition-colors ${
-              currentPage === Math.ceil(grievances.length / entriesPerPage)
-                ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                : "bg-blue-500 hover:bg-blue-600 text-white"
-            }`}
-          >
-            Next
-          </button>
+      ) : (
+        <div className="card overflow-hidden">
+          <ul>
+            {shown.map((grievance) => {
+              const dept = DEPARTMENTS.find((d) => d.name === grievance.department);
+              const Icon = dept?.icon || Inbox;
+              return (
+                <li key={grievance.grievanceCode} className="flex flex-col gap-3 border-b border-line p-5 last:border-b-0 sm:flex-row sm:items-center">
+                  <span className="eyebrow-icon" style={{ background: dept?.tint || "#eef1f5", color: dept?.ink || "#475467" }}><Icon size={19} aria-hidden /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="font-bold">{grievance.department}</span>
+                      <span className="nums text-sub" style={{ fontSize: "0.85rem" }}>{grievance.grievanceCode}</span>
+                    </p>
+                    <p className="mt-0.5 line-clamp-1 text-sub" style={{ fontSize: "0.92rem" }}>{grievance.description}</p>
+                  </div>
+                  <div className="flex items-center gap-4 sm:flex-col sm:items-end sm:gap-1.5">
+                    <StatusTag status={grievance.currentStatus} />
+                    <span className="text-sub" style={{ fontSize: "0.82rem" }}>Filed {formatDate(grievance.createdAt)}</span>
+                  </div>
+                  <Link to={`/track?code=${encodeURIComponent(grievance.grievanceCode)}`} className="btn btn-ghost" aria-label={`Track ${grievance.grievanceCode}`}>
+                    <Radar size={17} aria-hidden />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          {pages > 1 && (
+            <nav aria-label="Pages" className="flex items-center justify-between border-t border-line px-5 py-3">
+              <button type="button" className="btn btn-outline py-1.5" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
+              <p className="text-sub" style={{ fontSize: "0.88rem" }}>Page {page} of {pages}</p>
+              <button type="button" className="btn btn-outline py-1.5" disabled={page === pages} onClick={() => setPage(page + 1)}>Next</button>
+            </nav>
+          )}
         </div>
-      </div>
-    </div>
+      )}
+    </>
   );
 }

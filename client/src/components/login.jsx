@@ -1,98 +1,64 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ToastContainer } from 'react-toastify';
+import { AlertCircle } from "lucide-react";
+import toast from "react-hot-toast";
+import AuthLayout from "../app/AuthLayout";
+import { useSession } from "../app/session";
 import { clearChat } from "../utilities/chat-storage";
-
 
 export default function LoginForm() {
   const navigate = useNavigate();
+  const { refresh } = useSession();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [status, setStatus] = useState(null);
+  const [busy, setBusy] = useState(false);
 
-  async function handleLogin() {
-    const email = document.getElementById("email").value;
-    const password = document.getElementById("password").value;
+  async function handleLogin(event) {
+    event.preventDefault();
     setStatus(null);
+    setBusy(true);
     try {
       const response = await fetch("/api/local/user/login", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
         credentials: "include",
       });
       // The server sets the session in an HttpOnly cookie.
       if (response.status === 200) {
         clearChat();
-        localStorage.setItem("showLoginToast", "true");
-        navigate("/homepage");
+        await refresh();
+        toast.success("You are logged in.");
+        navigate("/account");
         return;
       }
       const result = await response.json().catch(() => ({}));
-      setStatus(result.message || "Login failed. Please try again.");
+      setStatus(result.message || "Log in failed. Check your email and password.");
     } catch {
-      setStatus("Could not reach the server. Please try again.");
+      setStatus("Could not reach the server. Try again in a moment.");
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
-    <div className="flex justify-center items-center min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100   bg-fill bg-center relative"
-    style={{ backgroundImage: "url('/images/login-bg.jpg')" }}
->
-      <div className="bg-white p-8 rounded-2xl shadow-xl w-96">
-        {/* Title */}
-        <h2 className="text-2xl font-bold text-center text-gray-800">User Login</h2>
-        <p className="text-gray-500 text-center mt-1">
-          Welcome back! Please enter your credentials.
-        </p>
-
-        {/* Username/Email/Mobile Input */}
-        <div className="mt-6">
-          <label className="text-sm font-semibold text-gray-600">Email</label>
-          <div className="flex items-center border rounded-lg p-2 mt-1 bg-gray-100 focus-within:ring-2 focus-within:ring-indigo-400">
-            <input
-              type="text"
-              id="email"
-              name="email"
-              placeholder="Enter your details"
-              className="w-full bg-transparent outline-none"
-            />
-          </div>
+    <AuthLayout title="Log in" lede="Welcome back. Use the email and password you signed up with."
+      footer={<>New to Jansunwai? <Link to="/signup" className="font-semibold">Create an account</Link></>}>
+      {status && <p role="alert" className="alert alert-error mb-6"><AlertCircle size={18} className="mt-0.5 flex-none text-bad" aria-hidden />{status}</p>}
+      <form className="space-y-5" onSubmit={handleLogin} noValidate>
+        <div>
+          <label htmlFor="email" className="label">Email address</label>
+          <input id="email" name="email" type="email" autoComplete="email" className="field" required
+            value={email} onChange={(event) => setEmail(event.target.value)} />
         </div>
-
-        {/* Password Input */}
-        <div className="mt-4">
-          <label className="text-sm font-semibold text-gray-600">Password</label>
-          <div className="flex items-center border rounded-lg p-2 mt-1 bg-gray-100 focus-within:ring-2 focus-within:ring-indigo-400">
-            <input
-              type="password"
-              id="password"
-              name="password"
-              placeholder="Enter your password"
-              className="w-full bg-transparent outline-none"
-            />
-          </div>
+        <div>
+          <label htmlFor="password" className="label">Password</label>
+          <input id="password" name="password" type="password" autoComplete="current-password" className="field" required
+            value={password} onChange={(event) => setPassword(event.target.value)} />
         </div>
-
-        {/* Status Message */}
-        {status && <p className="text-red-600 text-sm mt-2 text-center">{status}</p>}
-
-        {/* Login Button */}
-        <button
-          className="w-full bg-gradient-to-r from-[#ffb703] to-[#fb8500] text-white py-3 rounded-full font-semibold shadow-md mt-6 hover:shadow-lg transition-all duration-300"
-          onClick={handleLogin}
-        >
-          Login ➜
-        </button>
-        <ToastContainer />
-
-        {/* Links */}
-        <div className="text-center mt-4 text-sm text-gray-600">
-          <Link to="/signup" className="hover:text-indigo-700 font-medium transition">
-            Click here to Sign Up
-          </Link>
-        </div>
-      </div>
-    </div>
+        <button type="submit" className="btn btn-primary w-full py-3" disabled={busy}>{busy ? "Logging in…" : "Log in"}</button>
+      </form>
+    </AuthLayout>
   );
 }

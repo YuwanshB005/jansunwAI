@@ -1,6 +1,6 @@
 # Hackathon contributors
 
-The 2025 JansunwAI codebase was developed collaboratively. Git history in the
+The 2025 Jansunwai codebase was developed collaboratively. Git history in the
 original project credits these contributors:
 
 - [datmedevil17](https://github.com/datmedevil17)

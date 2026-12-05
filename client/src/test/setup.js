@@ -16,3 +16,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
 });
+
+// jsdom does not scroll; the grievance form scrolls to its confirmation.
+window.scrollTo = () => {};

@@ -1,6 +1,6 @@
-# JansunwAI: project overview
+# Jansunwai: project overview
 
-JansunwAI lets citizens file grievances with government departments and lets
+Jansunwai lets citizens file grievances with government departments and lets
 department staff review them. It has a React citizen app (`client/`), a React
 admin app (`admin/`), and an Express + MongoDB API (`backend/`).
 

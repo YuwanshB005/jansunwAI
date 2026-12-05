@@ -1,176 +1,76 @@
-import { useState } from "react";
+import { Link } from "react-router-dom";
+import { ChevronDown, LifeBuoy, Mail } from "lucide-react";
+import PageHeader from "../ui/PageHeader";
 
-const FAQPage = () => {
-  const [activeTab, setActiveTab] = useState("general");
-  const [openQuestion, setOpenQuestion] = useState(null);
+const SECTIONS = [
+  {
+    title: "Filing a grievance",
+    items: [
+      ["Who can file a grievance?", "Anyone with an account. Creating one takes a few minutes and needs an email address, a mobile number and an address."],
+      ["Which departments can I file with?", "Posts, Telecommunications, Housing and Urban Affairs, Health & Family Welfare, Financial Services (Banking Division), the Central Board of Direct Taxes (Income Tax), Labour and Employment, and Personnel and Training."],
+      ["I am not sure which department to choose.", "Log in and ask the assistant. Describe the problem in English or Hindi and it names the department, category and subcategory to choose. If none fits, it tells you so and suggests where such complaints usually go."],
+      ["Can I attach documents?", "Yes, one PDF of up to 4 MB, such as a receipt, letter, bill or screenshot saved as PDF. Combine several pages into one PDF."],
+      ["Can I write in Hindi?", "Yes. Departments receive your grievance exactly as you wrote it."],
+    ],
+  },
+  {
+    title: "After you file",
+    items: [
+      ["What is a registration number?", "A number such as GRV-1796491709257-947A4810 that identifies your grievance. It appears as soon as you file. Anyone with it can see the grievance's status, but not your name or what you wrote."],
+      ["What do the statuses mean?", "Complaint Filed: received. Under Review: an officer is reading it. Investigation: the department is looking into it. Resolution Provided: the department has acted and closed it. Rejected: closed without action, for example when it is not a genuine grievance."],
+      ["Who can see my grievance?", "You, and officers of the department you chose. Officers of other departments cannot see it."],
+      ["How do I follow my grievance?", "Log in to see all your grievances and their status, or use Track a grievance with the registration number."],
+    ],
+  },
+  {
+    title: "Your account",
+    items: [
+      ["How long do I stay logged in?", "Two hours. After that, log in again."],
+      ["I have forgotten my password.", "This demonstration does not reset passwords by email. Create a new account, or contact the site through the Contact page."],
+      ["How do I change my details?", "Log in, open Edit profile, and save. Departments see the new details on your grievances."],
+    ],
+  },
+];
 
-  const faqs = {
-    general: [
-      {
-        question: "What are the contact details of the Department of Administrative Reforms and Public Grievances?",
-        answer:
-          "The contact details for the Department of Administrative Reforms and Public Grievances can be found on their official website or through the centralized grievance portal.",
-      },
-      {
-        question: "Where can the grievances be sent?",
-        answer:
-          "Grievances can be sent through the Centralized Public Grievance Redress and Monitoring System (CPGRAMS) online portal.",
-      },
-    ],
-    submission: [
-      {
-        question: "How do I lodge the grievance?",
-        answer:
-          "You can lodge your grievance through the CPGRAMS portal by filling in the required details and attaching supporting documents, if any.",
-      },
-      {
-        question: "What happens when I lodge the grievance?",
-        answer:
-          "After lodging a grievance, it is forwarded to the relevant department for resolution. You will receive updates on the status through the portal.",
-      },
-    ],
-    tracking: [
-      {
-        question: "How do I track my grievance?",
-        answer:
-          "You can track your grievance by logging into the CPGRAMS portal and entering your grievance ID in the 'Track Grievance' section.",
-      },
-      {
-        question: "What happens to the grievances? How are the grievances dealt with in Central Ministries/Departments?",
-        answer:
-          "Grievances are examined and forwarded to the concerned Ministries/Departments for resolution. Regular updates are provided on the portal.",
-      },
-    ],
-    redressal: [
-      {
-        question: "After redress, can the grievance be reopened for further correspondence about it having been closed without details, etc.?",
-        answer:
-          "Yes, if a grievance has been closed without proper resolution or details, it can be reopened by contacting the concerned department or using the portal.",
-      },
-      {
-        question: "What are the contact details of the Nodal Officers of Public Grievances in Ministries/Departments?",
-        answer:
-          "The contact details of the Nodal Officers can be found on the official website of the Department of Administrative Reforms and Public Grievances.",
-      },
-      {
-        question: "What is the system of granting personal hearing on grievances?",
-        answer:
-          "A personal hearing can be granted if deemed necessary by the concerned department or officer handling the grievance.",
-      },
-      {
-        question: "What are the types of grievances which are not taken up for redress by the Department?",
-        answer:
-          "Grievances related to sub-judice matters, personal disputes, RTI matters, and policy decisions are not typically taken up for redress by the Department.",
-      },
-    ],
-    rolesAndTimeframes: [
-      {
-        question:
-          "What is the role of the Department of Administrative Reforms and Public Grievances (DARPG) with reference to the grievances concerning Central Ministries/Departments/Organizations?",
-        answer:
-          "The DARPG oversees grievance redress mechanisms and ensures that grievances directed to Central Ministries/Departments are addressed promptly.",
-      },
-      {
-        question:
-          "What is the role of the Department of Administrative Reforms and Public Grievances (DARPG) with reference to the grievances concerning State Government?",
-        answer:
-          "For grievances concerning State Governments, the DARPG facilitates communication and ensures the grievance is forwarded to the respective State for redress.",
-      },
-      {
-        question: "What is the time limit for redress of grievance?",
-        answer:
-          "The time limit for redress of grievances varies but is generally within 30 days of receipt.",
-      },
-    ],
-    escalation: [
-      {
-        question:
-          "What action can be taken by me in case of non-redress of my grievance within the prescribed time?",
-        answer:
-          "In such cases, you can escalate the grievance to higher authorities or file an appeal through the CPGRAMS portal.",
-      },
-      {
-        question:
-          "What can a citizen do if he is not satisfied with the redressal of his grievance?",
-        answer:
-          "If unsatisfied, a citizen can request a review or escalate the grievance to the grievance officer's supervisor or higher authorities.",
-      },
-    ],
-  };
+const slug = (text) => text.toLowerCase().replace(/\W+/g, "-");
 
-  const renderFAQ = (category) =>
-    faqs[category].map((faq, index) => (
-      <div
-        key={index}
-        className="mb-4 bg-white rounded-lg shadow-lg overflow-hidden transition-all duration-300"
-      >
-        <button
-          onClick={() => setOpenQuestion(openQuestion === index ? null : index)}
-          className={`w-full text-left text-gray-800 text-lg font-semibold flex justify-between items-center px-6 py-4 hover:bg-indigo-50 transition-colors ${
-            openQuestion === index ? "bg-indigo-50" : "bg-white"
-          }`}
-        >
-          {faq.question}
-          <span
-            className={`ml-4 transform transition-transform duration-300 ${
-              openQuestion === index ? "rotate-180" : "rotate-0"
-            }`}
-          >
-            ▼
-          </span>
-        </button>
-        <div
-          style={{
-            height: openQuestion === index ? "auto" : 0,
-            overflow: "hidden",
-          }}
-          className={`px-6 bg-indigo-50 text-gray-700 text-base transition-all duration-300 ${
-            openQuestion === index
-              ? "py-4 opacity-100 scale-y-100"
-              : "py-0 opacity-0 scale-y-0"
-          } transform origin-top`}
-        >
-          {faq.answer}
-        </div>
-      </div>
-    ));
-
-  return (
-    <div className="min-h-screen bg-gradient-to-r from-indigo-50 to-indigo-100 flex items-center justify-center p-6">
-      <div className="w-full max-w-5xl bg-white rounded-2xl shadow-2xl p-8">
-        {/* Header */}
-        <h1 className="text-4xl font-extrabold text-gray-800 text-center mb-4">
-          Frequently Asked Questions
-        </h1>
-        <p className="text-gray-600 text-lg text-center mb-8 max-w-2xl mx-auto">
-          We’re here to help answer any questions you have about grievance
-          redressal processes and policies.
-        </p>
-
-        {/* Tabs */}
-        <div className="flex flex-wrap justify-center gap-4 mb-8">
-          {Object.keys(faqs).map((category) => (
-            <button
-              key={category}
-              onClick={() => setActiveTab(category)}
-              className={`px-6 py-2 rounded-full text-lg font-medium transition-all duration-300 border-2 ${
-                activeTab === category
-                  ? "bg-indigo-600 border-indigo-600 text-white shadow-md"
-                  : "bg-white border-gray-300 text-gray-800 hover:bg-indigo-50"
-              }`}
-            >
-              {category
-                .replace(/([A-Z])/g, " $1")
-                .replace(/^./, (str) => str.toUpperCase())}
-            </button>
+const FAQPage = () => (
+  <>
+    <PageHeader icon={LifeBuoy} title="Help and FAQs" lede="Answers about filing, tracking and your account." />
+    <div className="grid gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <nav aria-label="On this page" className="hidden lg:block">
+        <ul className="sticky top-24 space-y-1">
+          {SECTIONS.map((section) => (
+            <li key={section.title}>
+              <a href={`#${slug(section.title)}`} className="block rounded-lg px-3 py-2 font-medium text-sub no-underline hover:bg-card hover:text-text">{section.title}</a>
+            </li>
           ))}
+        </ul>
+      </nav>
+      <div className="max-w-3xl space-y-8">
+        {SECTIONS.map((section) => (
+          <section key={section.title} id={slug(section.title)} className="scroll-mt-24">
+            <h2 className="mb-3 text-lg font-bold">{section.title}</h2>
+            <div className="card divide-y divide-line overflow-hidden">
+              {section.items.map(([question, answer]) => (
+                <details key={question} className="group">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-semibold hover:bg-canvas/60 [&::-webkit-details-marker]:hidden">
+                    {question}
+                    <ChevronDown size={18} aria-hidden className="flex-none text-sub transition-transform group-open:rotate-180" />
+                  </summary>
+                  <p className="px-5 pb-5 text-sub">{answer}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+        ))}
+        <div className="card flex flex-wrap items-center justify-between gap-4 p-5">
+          <p><span className="font-bold">Still stuck?</span> <span className="text-sub">Tell us what you were trying to do.</span></p>
+          <Link to="/contact" className="btn btn-outline"><Mail size={16} aria-hidden /> Contact us</Link>
         </div>
-
-        {/* FAQ Section */}
-        <div>{renderFAQ(activeTab)}</div>
       </div>
     </div>
-  );
-};
+  </>
+);
 
 export default FAQPage;

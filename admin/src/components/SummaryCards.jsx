@@ -1,42 +1,23 @@
-import { CheckCircle, Hourglass, List } from "lucide-react";
+import { CLOSED_STATUSES } from "../ui/statuses";
 
+// The department's caseload at a glance.
 const SummaryCards = ({ grievances }) => {
-  const totalGrievances = grievances.length;
-  const closedStatuses = ["Resolution Provided", "Resolved", "Rejected"];
-  const pendingGrievances = grievances.filter((g) => !closedStatuses.includes(g.currentStatus)).length;
-  const closedGrievances = totalGrievances - pendingGrievances;
-
-  const cards = [
-    {
-      title: "Total Grievances",
-      value: totalGrievances,
-      icon: <List size={36} className="text-blue-500" />,
-    },
-    {
-      title: "Pending Grievances",
-      value: pendingGrievances,
-      icon: <Hourglass size={36} className="text-yellow-500" />,
-    },
-    {
-      title: "Closed Grievances",
-      value: closedGrievances,
-      icon: <CheckCircle size={36} className="text-green-500" />,
-    },
+  const open = grievances.filter((g) => !CLOSED_STATUSES.includes(g.currentStatus)).length;
+  const figures = [
+    ["Total", grievances.length, "text-text"],
+    ["Open", open, "text-warn"],
+    ["Closed", grievances.length - open, "text-ok"],
+    ["Flagged as possible spam", grievances.filter((g) => g.isSpam).length, "text-bad"],
   ];
-
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-6">
-      {cards.map((card, index) => (
-        <div
-          key={index}
-          className="p-6 bg-white cursor-pointer border border-gray-200 rounded-xl shadow-md transition-transform transform hover:scale-105 hover:shadow-lg"
-        >
-          <div className="flex items-center justify-center mb-4">{card.icon}</div>
-          <h2 className="text-4xl font-bold text-gray-900">{card.value}</h2>
-          <p className="text-lg text-gray-600">{card.title}</p>
+    <dl className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+      {figures.map(([label, value, tone]) => (
+        <div key={label} className="card p-5">
+          <dt className="text-sub" style={{ fontSize: "0.88rem" }}>{label}</dt>
+          <dd className={`nums mt-1 text-[2.1rem] leading-none font-bold ${tone}`}>{value}</dd>
         </div>
       ))}
-    </div>
+    </dl>
   );
 };
 

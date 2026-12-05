@@ -26,7 +26,7 @@ describe("admin access", () => {
   test("dashboard pages send visitors without a staff session to the login page", async () => {
     mockFetch({ "GET /api/local/staff/me": [401, { message: "Staff login required." }] });
     openApp("/clients");
-    expect(await screen.findByRole("heading", { name: "Admin Login" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Officer login" })).toBeInTheDocument();
   });
 
   test("the header shows the logged-in officer and only admins see Staff and Messages", async () => {
@@ -56,14 +56,13 @@ describe("admin access", () => {
 
   test("login shows the server's message, e.g. for the wrong department", async () => {
     mockFetch({ "POST /api/local/staff/login": [403, { message: "This account reviews Posts only." }] });
-    const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
     const user = userEvent.setup();
     render(<MemoryRouter><Login /></MemoryRouter>);
-    await user.type(screen.getByPlaceholderText("Enter your email"), "asha@example.test");
-    await user.type(screen.getByPlaceholderText("Enter your password"), "a long password");
-    await user.selectOptions(screen.getByRole("combobox"), "health_welfare");
-    await user.click(screen.getByRole("button", { name: "Login" }));
-    await waitFor(() => expect(alert).toHaveBeenCalledWith("This account reviews Posts only."));
+    await user.type(screen.getByLabelText("Email address"), "asha@example.test");
+    await user.type(screen.getByLabelText("Password"), "a long password");
+    await user.selectOptions(screen.getByLabelText("Department"), "health_welfare");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This account reviews Posts only.");
   });
 });
 
@@ -211,7 +210,9 @@ describe("insights", () => {
       }],
     });
     render(<Quotes />);
-    expect(await screen.findByText(/12 grievances · 7 pending · 5 closed · resolved in 4.5 days on average/)).toBeInTheDocument();
+    const figures = await screen.findAllByRole("definition");
+    expect(figures.map((figure) => figure.textContent)).toEqual(["12", "7", "5", "4.5"]);
+    expect(screen.getByText("Average days to resolve")).toBeInTheDocument();
   });
 
   test("say so when there are no grievances yet", async () => {

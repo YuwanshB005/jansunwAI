@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
-import { Mic, MicOff } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { AlertCircle, ArrowUp, Mic, MicOff, RotateCcw, Sparkles } from "lucide-react";
 import DOMPurify from "dompurify";
 import { loadChat, saveChat } from "../utilities/chat-storage";
 
@@ -28,8 +29,15 @@ async function callLocalAI(path, body, type) {
   return result;
 }
 
+const SUGGESTIONS = [
+  "My Speed Post parcel was never delivered. Where do I file it?",
+  "मेरी पेंशन इस महीने खाते में नहीं आई। कौन सा विभाग चुनूँ?",
+  "What should I attach for a wrong income tax demand?",
+];
+
 const Chatbot = () => {
-  const [question, setQuestion] = useState("");
+  const [searchParams] = useSearchParams();
+  const [question, setQuestion] = useState(() => (searchParams.get("q") || "").slice(0, 2000));
   // [{ role: "user" | "assistant", text }], oldest first.
   const [messages, setMessages] = useState(loadChat);
   const [error, setError] = useState("");
@@ -130,98 +138,97 @@ const Chatbot = () => {
   }
 
   return (
-    <div className="flex justify-center items-center min-h-screen bg-gray-100">
-      <div className="bg-white shadow-lg rounded-xl p-6 w-250 border-5">
-        <div className="flex items-center justify-between mb-4">
-          <h1 className="text-2xl font-semibold text-gray-900">
-            Government Grievance Chatbot
-          </h1>
-          <button
-            type="button"
-            onClick={startNewConversation}
-            disabled={loading || !messages.length}
-            className="text-blue-600 hover:text-blue-800 disabled:text-gray-400 text-sm font-semibold"
-          >
-            New conversation
-          </button>
+    <div className="mx-auto flex h-[calc(100vh-13rem)] min-h-[520px] max-w-4xl flex-col">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="eyebrow-icon bg-[#efe9ff] text-[#6a46d1]"><Sparkles size={20} aria-hidden /></span>
+          <div>
+            <h1 className="text-[1.6rem] font-bold">Assistant</h1>
+            <p className="text-sub" style={{ fontSize: "0.92rem" }}>Knows every department and category on Jansunwai. English or Hindi.</p>
+          </div>
         </div>
+        <button type="button" onClick={startNewConversation} disabled={loading || !messages.length} className="btn btn-outline py-2">
+          <RotateCcw size={15} aria-hidden /> New conversation
+        </button>
+      </div>
 
-        {/* Conversation */}
-        <div
-          className="mb-4 bg-gray-50 border border-gray-300 p-4 rounded-lg text-gray-800 h-[45vh] overflow-y-auto space-y-3"
-          aria-live="polite"
-        >
+      <div className="card flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-6 sm:px-8" aria-live="polite">
           {messages.length === 0 && !loading && (
-            <p className="text-gray-500">
-              Ask about any grievance, then ask follow-up questions. Your conversation will appear here...
-            </p>
+            <div className="mx-auto flex h-full max-w-lg flex-col items-center justify-center text-center">
+              <span className="eyebrow-icon h-14 w-14 bg-[#efe9ff] text-[#6a46d1]"><Sparkles size={26} aria-hidden /></span>
+              <p className="mt-4 text-xl font-bold">How can I help?</p>
+              <p className="mt-1 text-sub">Describe the problem and I will tell you exactly which department, category and subcategory to choose.</p>
+              <div className="mt-6 grid w-full gap-2">
+                {SUGGESTIONS.map((suggestion) => (
+                  <button key={suggestion} type="button" onClick={() => setQuestion(suggestion)}
+                    className="cursor-pointer rounded-xl border border-line bg-white px-4 py-2.5 text-left hover:border-peacock hover:bg-peacock-wash"
+                    style={{ fontSize: "0.92rem" }}>{suggestion}</button>
+                ))}
+              </div>
+            </div>
           )}
           {messages.map((message, index) => (
             message.role === "user" ? (
               <div key={index} className="flex justify-end">
-                <p className="max-w-[80%] bg-blue-500 text-white rounded-lg px-4 py-2 whitespace-pre-wrap text-sm leading-6">
-                  {message.text}
-                </p>
+                <p className="max-w-[80%] rounded-2xl rounded-br-md bg-night px-4 py-2.5 whitespace-pre-wrap text-white">{message.text}</p>
               </div>
             ) : (
-              <div key={index} className="flex justify-start">
-                <div
-                  className="max-w-[80%] bg-white border border-gray-200 rounded-lg px-4 py-2 whitespace-pre-wrap text-sm leading-6"
-                  dangerouslySetInnerHTML={{ __html: formatResponse(message.text) }}
-                />
+              <div key={index} className="flex items-start gap-3">
+                <span className="mt-0.5 flex h-8 w-8 flex-none items-center justify-center rounded-full bg-[#efe9ff] text-[#6a46d1]"><Sparkles size={15} aria-hidden /></span>
+                <div className="max-w-[85%] leading-relaxed whitespace-pre-wrap"
+                  dangerouslySetInnerHTML={{ __html: formatResponse(message.text) }} />
               </div>
             )
           ))}
           {loading && (
-            <div className="flex justify-start" aria-label="Waiting for the answer">
-              <span className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></span>
-            </div>
+            <p className="flex items-center gap-3 text-sub" aria-label="Waiting for the answer">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#efe9ff]"><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#6a46d1] border-t-transparent" aria-hidden /></span>
+              Thinking…
+            </p>
           )}
           <div ref={threadEndRef} />
         </div>
 
-        {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
-
-        <div className="flex items-center border border-gray-300 rounded-lg p-4">
-          {/* Mic Button (Toggle Recording) */}
-          <button
-            onClick={handleVoiceInput}
-            aria-label={isRecording ? "Stop recording" : "Record in Hindi"}
-            disabled={loading}
-            className={`mr-5 text-gray-600 transition duration-300 p-5 border rounded-2xl ${
-              isRecording ? "text-red-500 animate-pulse" : "hover:text-blue-500"
-            }`}
-          >
-            {isRecording ? <MicOff size={24} /> : <Mic size={24} />}
-          </button>
-          <textarea
-            className="w-full p-2 border-none outline-none resize-none text-xl"
-            placeholder={messages.length
-              ? "Ask a follow-up question... (Enter to send, Shift+Enter for a new line)"
-              : "Describe your issue (e.g., passport delay, electricity problem, etc.)"}
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                if (!isRecording) sendQuestion();
-              }
-            }}
-            rows={3}
-            maxLength={2000}
-          ></textarea>
+        <div className="border-t border-line bg-canvas/50 p-3 sm:p-4">
+          {error && <p role="alert" className="alert alert-error mb-3"><AlertCircle size={18} className="mt-0.5 flex-none text-bad" aria-hidden />{error}</p>}
+          <label htmlFor="chat-question" className="sr-only">Your question</label>
+          <div className="flex items-end gap-2 rounded-2xl border border-line-strong bg-white p-2 focus-within:border-peacock focus-within:shadow-[0_0_0_4px_rgba(13,127,134,0.14)]">
+            <button
+              type="button"
+              onClick={handleVoiceInput}
+              aria-label={isRecording ? "Stop recording" : "Record in Hindi"}
+              aria-pressed={isRecording}
+              disabled={loading}
+              className={`flex h-10 w-10 flex-none cursor-pointer items-center justify-center rounded-xl transition-colors disabled:opacity-50 ${isRecording ? "animate-pulse bg-bad text-white" : "text-sub hover:bg-canvas hover:text-text"}`}
+            >
+              {isRecording ? <MicOff size={19} aria-hidden /> : <Mic size={19} aria-hidden />}
+            </button>
+            <textarea
+              id="chat-question"
+              className="max-h-40 min-h-10 flex-1 resize-none bg-transparent px-1 py-2 outline-none"
+              placeholder={messages.length ? "Ask a follow-up question" : "Describe your problem or ask a question"}
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  if (!isRecording) sendQuestion();
+                }
+              }}
+              rows={1}
+              maxLength={2000}
+            />
+            <button className="btn btn-primary h-10 flex-none px-3.5" onClick={sendQuestion} disabled={loading || isRecording || !question.trim()}
+              aria-label={messages.length ? "Send" : "Get help"}>
+              <ArrowUp size={18} aria-hidden />
+            </button>
+          </div>
+          <p className="mt-2 px-1 text-sub" style={{ fontSize: "0.78rem" }}>
+            {isRecording ? "Recording in Hindi. Press the microphone again to stop (30 seconds at most)." :
+              "Enter sends, Shift+Enter adds a line. The microphone understands Hindi. Answers can be wrong, so check before acting."}
+          </p>
         </div>
-        <button
-          className="w-full h-15 mt-4 bg-blue-500  hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg transition duration-300 flex justify-center items-center"
-          onClick={sendQuestion}
-          disabled={loading || isRecording || !question.trim()}
-        >
-          {loading ? (
-            <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-          ) : (
-            messages.length ? "Send" : "Get Help"
-          )}
-        </button>
       </div>
     </div>
   );

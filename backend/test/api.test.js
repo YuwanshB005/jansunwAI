@@ -68,7 +68,7 @@ const citizenLogin = (who, password = who.password) =>
 const staffLogin = (email, department, password = STAFF_PASSWORD) =>
     call("POST", "/staff/login", { body: { email, password, department } });
 
-describe("JansunwAI backend", { skip: !hasMongod && "mongod is not installed and MONGO_TEST_URI is not set" }, () => {
+describe("Jansunwai backend", { skip: !hasMongod && "mongod is not installed and MONGO_TEST_URI is not set" }, () => {
     let token, otherToken, postsStaff, healthStaff, chiefStaff;
 
     before(async () => {
@@ -717,7 +717,7 @@ describe("JansunwAI backend", { skip: !hasMongod && "mongod is not installed and
             const system = geminiRequests.at(-1).systemInstruction.parts[0].text;
             assert.match(system, /- Posts: Delivery \(Not delivered, Delayed delivery, Wrong delivery, Other\)/);
             assert.match(system, /- Health & Family Welfare: Hospital services/);
-            assert.match(system, /Lodge Public Grievance/);
+            assert.match(system, /"File a grievance"/);
             const bad = await call("POST", "/api/ai/chat", { cookie: token, body: { question: "q", history: [{ role: "system", text: "x" }] } });
             assert.equal(bad.status, 400);
         });

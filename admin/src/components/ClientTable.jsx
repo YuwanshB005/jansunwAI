@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { Download } from "lucide-react";
+import StatusTag from "../ui/StatusTag";
 import FilterTabs from "./FilterTabs";
 
 const ENTRIES_PER_PAGE = 5;
@@ -43,102 +45,81 @@ const ClientTable = ({ grievances }) => {
     const currentGrievances = filteredGrievances.slice(indexOfFirstItem, indexOfFirstItem + ENTRIES_PER_PAGE);
 
     return (
-        <div className="container mx-auto px-4">
+        <>
             <FilterTabs grievances={grievances} setFilteredGrievances={setFilteredGrievances} />
 
-            <div className="overflow-x-auto bg-white shadow-lg rounded-lg">
-                <table className="min-w-full border-collapse rounded-lg">
-                    <thead className="bg-gray-800 text-white sticky top-0">
+            <div className="overflow-x-auto rounded-lg border border-line bg-white">
+                <table className="table">
+                    <thead className="bg-white">
                         <tr>
-                            {["Grievance Code", "Complainant", "Description", "Date of Receipt", "Email", "AI Resolved", "Status", "Download"]
-                                .map((header) => (
-                                    <th key={header} className="py-3 px-4 text-left font-medium">{header}</th>
-                                ))}
+                            {["Registration number", "Complainant", "Problem", "Filed", "Status", "AI used", ""].map((header) => (
+                                <th key={header || "actions"} scope="col">{header || <span className="sr-only">Actions</span>}</th>
+                            ))}
                         </tr>
                     </thead>
                     <tbody>
                         {currentGrievances.length > 0 ? (
-                            currentGrievances.map((client, index) => (
-                                <tr
-                                    key={client.grievanceCode}
-                                    className={`border-b hover:bg-gray-100 transition duration-200 cursor-pointer ${
-                                        index % 2 === 0 ? "bg-gray-50" : "bg-white"
-                                    }`} // Striped Rows
-                                    onClick={() => navigate(`/grievance/${client.grievanceCode}`)}
-                                >
-                                    <td className="py-3 px-4">{client.grievanceCode}</td>
-                                    <td className="py-3 px-4">{client.complainantName}</td>
-                                    <td className="py-3 px-4">{client.description?.slice(0, 20) + "..."}</td>
-                                    <td className="py-3 px-4">{new Date(client.createdAt).toISOString().split("T")[0]}</td>
-                                    <td className="py-3 px-4">{client.complainantEmail}</td>
-                                    <td className="py-3 px-4 text-center">
-                                        <input
-                                            type="checkbox"
-                                            checked={Boolean(client.aiResolved)}
-                                            readOnly
-                                            aria-label="AI assistance used"
-                                            className="w-5 h-5 cursor-default"
-                                        />
+                            currentGrievances.map((client) => (
+                                <tr key={client.grievanceCode} className="cursor-pointer hover:bg-peacock-wash/60"
+                                    onClick={() => navigate(`/grievance/${client.grievanceCode}`)}>
+                                    <td className="whitespace-nowrap">
+                                        <Link to={`/grievance/${client.grievanceCode}`} className="font-semibold tabular-nums"
+                                            onClick={(e) => e.stopPropagation()}>
+                                            {client.grievanceCode}
+                                        </Link>
                                     </td>
-                                    <td className="py-3 px-4">
-                                        {client.currentStatus}
-                                        {client.isSpam && (
-                                            <span className="ml-2 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">
-                                                Possible spam
-                                            </span>
+                                    <td>
+                                        <span className="block font-semibold">{client.complainantName}</span>
+                                        <span className="block text-sub" style={{ fontSize: "0.9rem" }}>{client.complainantEmail}</span>
+                                    </td>
+                                    <td className="min-w-64">
+                                        {client.category && (
+                                            <span className="block font-semibold">{client.category}{client.subcategory ? ` › ${client.subcategory}` : ""}</span>
                                         )}
+                                        <span className="line-clamp-2 max-w-md text-sub">{client.description}</span>
                                     </td>
-                                    <td className="py-3 px-4">
-                                        <button
-                                            className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded flex items-center justify-center transition duration-200"
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                generatePDF(client);
-                                            }}
-                                        >
-                                            Download
+                                    <td className="whitespace-nowrap tabular-nums">
+                                        {new Date(client.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                                    </td>
+                                    <td>
+                                        <div className="flex flex-col items-start gap-1">
+                                            <StatusTag status={client.currentStatus} />
+                                            {client.isSpam && (
+                                                <span className="rounded border border-warn/40 px-2 py-0.5 font-semibold whitespace-nowrap text-warn" style={{ fontSize: "0.85rem" }}>
+                                                    Possible spam
+                                                </span>
+                                            )}
+                                        </div>
+                                    </td>
+                                    <td>{client.aiResolved ? "Yes" : "No"}</td>
+                                    <td>
+                                        <button type="button" className="btn btn-ghost py-1.5 whitespace-nowrap"
+                                            onClick={(e) => { e.stopPropagation(); generatePDF(client); }}
+                                            aria-label={`Download PDF report for ${client.grievanceCode}`}>
+                                            <Download size={17} aria-hidden /> PDF
                                         </button>
                                     </td>
                                 </tr>
                             ))
                         ) : (
                             <tr>
-                                <td colSpan="8" className="text-center py-4 text-gray-500">No grievances found</td>
+                                <td colSpan="7" className="py-10 text-center text-sub">No grievances found</td>
                             </tr>
                         )}
                     </tbody>
                 </table>
             </div>
 
-            {/* Pagination Controls */}
-            <div className="mt-5 flex justify-between items-center">
-                <button
-                    onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-                    disabled={currentPage === 1}
-                    className={`px-4 py-2 rounded-md font-semibold transition-colors ${
-                        currentPage === 1
-                            ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                            : "bg-blue-500 hover:bg-blue-600 text-white"
-                    }`}
-                >
-                    Prev
-                </button>
-                <p className="text-gray-700">
-                    Page {currentPage} of {pageCount}
-                </p>
-                <button
-                    onClick={() => setCurrentPage((page) => Math.min(pageCount, page + 1))}
-                    disabled={currentPage === pageCount}
-                    className={`px-4 py-2 rounded-md font-semibold transition-colors ${
-                        currentPage === pageCount
-                            ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                            : "bg-blue-500 hover:bg-blue-600 text-white"
-                    }`}
-                >
-                    Next
-                </button>
-            </div>
-        </div>
+            {pageCount > 1 && (
+                <nav aria-label="Pages" className="mt-5 flex items-center justify-between">
+                    <button type="button" className="btn btn-ghost" onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                        disabled={currentPage === 1}>Prev</button>
+                    <p className="text-sub">Page {currentPage} of {pageCount}</p>
+                    <button type="button" className="btn btn-ghost" onClick={() => setCurrentPage((page) => Math.min(pageCount, page + 1))}
+                        disabled={currentPage === pageCount}>Next</button>
+                </nav>
+            )}
+        </>
     );
 };
 

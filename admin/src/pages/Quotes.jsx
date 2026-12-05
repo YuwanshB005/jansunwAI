@@ -1,23 +1,57 @@
 import { useState, useEffect } from "react";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  LineChart,
-  Line,
-} from "recharts";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, CartesianGrid } from "recharts";
+import { BarChart3 } from "lucide-react";
+import PageTitle from "../ui/PageTitle";
 
-const COLORS = ["#6366F1", "#10B981", "#F59E0B", "#EF4444", "#6B7280", "#D946EF"];
-const CARD = "bg-white p-6 rounded-2xl shadow-lg hover:shadow-xl transition-transform transform hover:scale-105";
+// One measure per chart, so one hue: neel. Axes and grid stay quiet.
+const NEEL = "#0d7f86";
+const INK_SOFT = "#5b6478";
+const GRID = "#e3e7ee";
+const AXIS = { stroke: GRID, tick: { fill: INK_SOFT, fontSize: 13 }, tickLine: false };
+const TOOLTIP = {
+  cursor: { fill: "rgba(13, 127, 134, 0.08)" },
+  contentStyle: { borderRadius: 6, border: "1px solid #e3e7ee", boxShadow: "0 8px 24px -12px rgba(16,24,40,.25)", fontFamily: "inherit" },
+  labelStyle: { fontWeight: 600, color: "#101828" },
+};
 
-function Empty() {
-  return <p className="h-[250px] flex items-center justify-center text-gray-500">No grievances yet.</p>;
+function Empty({ children = "No grievances yet." }) {
+  return <p className="flex h-[260px] items-center justify-center text-sub">{children}</p>;
+}
+
+function ChartPanel({ title, description, rows, children }) {
+  return (
+    <section className="card p-6">
+      <h2 className="text-lg font-bold">{title}</h2>
+      <p className="mb-4 text-sub">{description}</p>
+      {children}
+      {rows?.length > 0 && (
+        <details className="mt-3">
+          <summary className="cursor-pointer font-semibold text-peacock-dark">Show the numbers</summary>
+          <table className="table mt-2">
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.name}><th scope="row" className="!border-b !border-line !font-normal">{row.name}</th><td className="text-right tabular-nums">{row.value}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
+    </section>
+  );
+}
+
+function HorizontalBars({ data, name }) {
+  return (
+    <ResponsiveContainer width="100%" height={Math.max(160, data.length * 44 + 30)}>
+      <BarChart data={data} layout="vertical" margin={{ left: 8, right: 24 }} barCategoryGap={10}>
+        <CartesianGrid horizontal={false} stroke={GRID} />
+        <XAxis type="number" allowDecimals={false} {...AXIS} />
+        <YAxis type="category" dataKey="name" width={170} {...AXIS} axisLine={false} />
+        <Tooltip {...TOOLTIP} />
+        <Bar dataKey="value" name={name} fill={NEEL} radius={[0, 4, 4, 0]} maxBarSize={26} />
+      </BarChart>
+    </ResponsiveContainer>
+  );
 }
 
 // Insights for the logged-in staff member's department, from /grievance/stats.
@@ -30,104 +64,72 @@ const AdminDashboard = () => {
     fetch("/api/local/grievance/stats", { credentials: "include" })
       .then((response) => (response.ok ? response.json() : Promise.reject(response)))
       .then((data) => { if (active) setStats(data); })
-      .catch(() => { if (active) setError("Could not load insights."); });
+      .catch(() => { if (active) setError("Insights could not be loaded. Reload the page to try again."); });
     return () => { active = false; };
   }, []);
 
-  if (error) return <p className="p-8 text-center text-red-600">{error}</p>;
-  if (!stats) return <p className="p-8 text-center text-gray-500">Loading insights…</p>;
+  if (error) return <p role="alert" className="alert alert-error">{error}</p>;
+  if (!stats) return <p className="text-sub">Loading insights…</p>;
 
   const statusData = [...stats.byStatus, { name: "Possible spam", value: stats.spamFlagged }];
+  const resolvedNone = stats.resolutionTime.every((bucket) => bucket.value === 0);
+  const figures = [
+    ["Grievances", stats.total],
+    ["Pending", stats.pending],
+    ["Closed", stats.closed],
+    ["Average days to resolve", stats.averageResolutionDays ?? "None yet"],
+  ];
 
   return (
-    <div className="p-8 overflow-y-hidden bg-gray-100">
-      <h2 className="text-3xl font-bold text-gray-800 mb-2 text-center">
-        🏛️ Insights
-      </h2>
-      <p className="text-center text-gray-600 mb-6">
-        {stats.total} grievances · {stats.pending} pending · {stats.closed} closed
-        {stats.averageResolutionDays !== null && ` · resolved in ${stats.averageResolutionDays} days on average`}
-      </p>
+    <>
+      <PageTitle icon={BarChart3} title="Insights" lede="Your department's grievances: where they stand, what they are about, and how fast they are resolved." />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <dl className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {figures.map(([label, value]) => (
+          <div key={label} className="card p-5">
+            <dt className="text-sub">{label}</dt>
+            <dd className={`leading-tight font-extrabold tabular-nums ${typeof value === "number" ? "text-[2.2rem]" : "pt-2 text-xl"}`}>{value}</dd>
+          </div>
+        ))}
+      </dl>
 
-        {/* Grievance Status Overview */}
-        <div className={CARD}>
-          <h3 className="text-xl font-semibold text-gray-700 mb-4">📊 Grievance Status Overview</h3>
-          {stats.total === 0 ? <Empty /> : (
-            <ResponsiveContainer width="100%" height={250}>
-              <BarChart data={statusData}>
-                <XAxis dataKey="name" interval={0} tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
-                <Bar dataKey="value" name="Grievances" fill="#4F46E5" />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </div>
+      <div className="grid gap-6 xl:grid-cols-2">
+        <ChartPanel title="Status" description="How many grievances are at each stage." rows={stats.total ? statusData : []}>
+          {stats.total === 0 ? <Empty /> : <HorizontalBars data={statusData} name="Grievances" />}
+        </ChartPanel>
 
-        {/* Grievance Categories Breakdown */}
-        <div className={CARD}>
-          <h3 className="text-xl font-semibold text-gray-700 mb-4">📌 Grievance Categories</h3>
-          {stats.total === 0 ? <Empty /> : (
-            <ResponsiveContainer width="100%" height={250}>
-              <PieChart>
-                <Pie
-                  data={stats.byCategory}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={50}
-                  outerRadius={100}
-                  label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                >
-                  {stats.byCategory.map((entry, index) => (
-                    <Cell
-                      key={entry.name}
-                      fill={COLORS[index % COLORS.length]}
-                      className="transition-all duration-300 hover:opacity-75"
-                    />
-                  ))}
-                </Pie>
-                <Tooltip formatter={(value) => `${value} cases`} />
-              </PieChart>
-            </ResponsiveContainer>
-          )}
-        </div>
+        <ChartPanel title="Categories" description="What the grievances are about." rows={stats.byCategory}>
+          {stats.total === 0 ? <Empty /> : <HorizontalBars data={stats.byCategory} name="Grievances" />}
+        </ChartPanel>
 
-        {/* Monthly Grievance Trends */}
-        <div className={CARD}>
-          <h3 className="text-xl font-semibold text-gray-700 mb-4">📅 Monthly Grievance Trends</h3>
-          <ResponsiveContainer width="100%" height={250}>
-            <LineChart data={stats.monthly}>
-              <XAxis dataKey="name" />
-              <YAxis allowDecimals={false} />
-              <Tooltip />
-              <Line type="monotone" dataKey="value" name="Filed" stroke="#10B981" strokeWidth={3} />
+        <ChartPanel title="Filed each month" description="Grievances received over the last eight months." rows={stats.monthly}>
+          <ResponsiveContainer width="100%" height={260}>
+            <LineChart data={stats.monthly} margin={{ left: -10, right: 16, top: 8 }}>
+              <CartesianGrid vertical={false} stroke={GRID} />
+              <XAxis dataKey="name" {...AXIS} />
+              <YAxis allowDecimals={false} {...AXIS} axisLine={false} />
+              <Tooltip {...TOOLTIP} cursor={{ stroke: INK_SOFT, strokeDasharray: "3 3" }} />
+              <Line type="linear" dataKey="value" name="Filed" stroke={NEEL} strokeWidth={2}
+                dot={{ r: 4, fill: NEEL, stroke: "#fff", strokeWidth: 2 }} activeDot={{ r: 6 }} />
             </LineChart>
           </ResponsiveContainer>
-        </div>
+        </ChartPanel>
 
-        {/* Time to Resolution */}
-        <div className={CARD}>
-          <h3 className="text-xl font-semibold text-gray-700 mb-4">⏱️ Time to Resolution</h3>
-          {stats.resolutionTime.every((bucket) => bucket.value === 0) ? (
-            <p className="h-[250px] flex items-center justify-center text-gray-500">No resolved grievances yet.</p>
-          ) : (
-            <ResponsiveContainer width="100%" height={250}>
-              <BarChart data={stats.resolutionTime}>
-                <XAxis dataKey="name" />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
-                <Bar dataKey="value" name="Resolved grievances" fill="#EF4444" />
+        <ChartPanel title="Time to resolution" description="Days from filing to Resolution Provided." rows={resolvedNone ? [] : stats.resolutionTime}>
+          {resolvedNone ? <Empty>No resolved grievances yet.</Empty> : (
+            <ResponsiveContainer width="100%" height={260}>
+              <BarChart data={stats.resolutionTime} margin={{ left: -10, right: 16, top: 8 }} barCategoryGap="28%">
+                <CartesianGrid vertical={false} stroke={GRID} />
+                <XAxis dataKey="name" {...AXIS} />
+                <YAxis allowDecimals={false} {...AXIS} axisLine={false} />
+                <Tooltip {...TOOLTIP} />
+                <Bar dataKey="value" name="Resolved grievances" fill={NEEL} radius={[4, 4, 0, 0]} maxBarSize={48} />
               </BarChart>
             </ResponsiveContainer>
           )}
-        </div>
-
+        </ChartPanel>
       </div>
-    </div>
+    </>
   );
 };
 

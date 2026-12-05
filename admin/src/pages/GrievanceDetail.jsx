@@ -1,31 +1,11 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import Confetti from "react-confetti"; // 🎊 Import Confetti animation
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { FileText } from "lucide-react";
 import GrievanceAssistant from "../components/GrievanceAssistant";
 import GrievanceSummary from "../components/GrievanceSummary";
+import StatusTag from "../ui/StatusTag";
 
-const stageColors = {
-    "Complaint Filed": {
-        default: "bg-green-100 text-green-700 hover:bg-green-200",
-        active: "bg-green-500 text-white",
-    },
-    "Under Review": {
-        default: "bg-yellow-100 text-yellow-700 hover:bg-yellow-200",
-        active: "bg-yellow-500 text-white",
-    },
-    "Investigation": {
-        default: "bg-blue-100 text-blue-700 hover:bg-blue-200",
-        active: "bg-blue-500 text-white",
-    },
-    "Resolution Provided": {
-        default: "bg-gray-300 text-gray-800 hover:bg-gray-400",
-        active: "bg-gray-700 text-white",
-    },
-    "Rejected": {
-        default: "bg-red-100 text-red-700 hover:bg-red-200",
-        active: "bg-red-600 text-white",
-    },
-};
+const STAGES = ["Complaint Filed", "Under Review", "Investigation", "Resolution Provided", "Rejected"];
 
 function formatDateTime(value) {
     return new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
@@ -37,7 +17,16 @@ function describeChange(entry) {
     if (entry.aiResolved !== undefined && entry.aiResolved !== null) {
         parts.push(entry.aiResolved ? "AI assistance marked" : "AI assistance unmarked");
     }
-    return parts.join(" · ") || "Updated";
+    return parts.join(", ") || "Updated";
+}
+
+function Row({ label, children }) {
+    return (
+        <div className="grid gap-1 border-b border-line py-3 sm:grid-cols-[170px_1fr]">
+            <dt className="font-semibold">{label}</dt>
+            <dd className="min-w-0">{children}</dd>
+        </div>
+    );
 }
 
 function GrievanceDetail() {
@@ -45,49 +34,34 @@ function GrievanceDetail() {
     const [grievance, setGrievance] = useState(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    const [showPopup, setShowPopup] = useState(false); // Popup visibility
-    const [showConfetti, setShowConfetti] = useState(false); // Confetti effect
+    const [notice, setNotice] = useState(null);
     const navigate = useNavigate();
 
     useEffect(() => {
-        const fetchGrievance = async () => {
-            try {
-                const response = await fetch(`/api/local/grievance/grievanceCode/${grievanceCode}`, {
-                    credentials: "include",
-                });
-                if (response.ok) {
-                    setGrievance(await response.json());
-                } else {
-                    console.error("Error fetching grievance:", response.statusText);
-                }
-            } catch (error) {
-                console.error("Network error:", error);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchGrievance();
+        let active = true;
+        fetch(`/api/local/grievance/grievanceCode/${grievanceCode}`, { credentials: "include" })
+            .then((response) => (response.ok ? response.json() : null))
+            .then((data) => { if (active) setGrievance(data); })
+            .catch(() => {})
+            .finally(() => { if (active) setLoading(false); });
+        return () => { active = false; };
     }, [grievanceCode]);
 
-    if (loading) {
-        return (
-            <div className="flex justify-center items-center min-h-screen">
-                <div className="w-12 h-12 border-4 border-gray-300 border-t-blue-500 rounded-full animate-spin"></div>
-            </div>
-        );
-    }
+    if (loading) return <p className="text-sub">Loading grievance…</p>;
 
     // Staff of other departments only receive the public status fields.
     if (!grievance || !grievance.complainantEmail) {
         return (
-            <div className="flex justify-center items-center min-h-screen text-gray-600 text-lg">
-                ❌ No grievance found. Please check the reference ID.
+            <div className="alert alert-error max-w-2xl">
+                <p className="font-semibold">No grievance found. Please check the reference ID.</p>
+                <p className="mt-1">It may belong to another department. <Link to="/clients">Back to grievances</Link></p>
             </div>
         );
     }
 
     const update = async (changes) => {
         setSaving(true);
+        setNotice(null);
         try {
             const response = await fetch(`/api/local/grievance/grievanceCode/${grievanceCode}`, {
                 method: "PUT",
@@ -97,14 +71,13 @@ function GrievanceDetail() {
             });
             const result = await response.json().catch(() => ({}));
             if (!response.ok) {
-                alert(`❌ ${result.message || "Could not update the grievance."}`);
+                setNotice({ ok: false, text: result.message || "The grievance could not be updated." });
                 return null;
             }
             setGrievance(result);
             return result;
-        } catch (error) {
-            console.error("❌ Error updating grievance:", error);
-            alert("❌ Could not reach the server.");
+        } catch {
+            setNotice({ ok: false, text: "Could not reach the server." });
             return null;
         } finally {
             setSaving(false);
@@ -113,19 +86,12 @@ function GrievanceDetail() {
 
     const showFile = async () => {
         try {
-            const response = await fetch(`/api/local/download/${encodeURIComponent(grievance.fileName)}`, {
-                credentials: "include",
-            });
-            if (response.ok) {
-                const blob = await response.blob(); // Convert to a Blob
-                const url = URL.createObjectURL(blob);
-                window.open(url, "_blank"); // ✅ Opens the file in a new tab
-            } else {
-                alert("❌ File not found.");
-            }
-        } catch (error) {
-            console.error("❌ Error fetching file:", error);
-            alert("❌ Failed to open file.");
+            const response = await fetch(`/api/local/download/${encodeURIComponent(grievance.fileName)}`, { credentials: "include" });
+            if (!response.ok) throw new Error();
+            const url = URL.createObjectURL(await response.blob());
+            window.open(url, "_blank");
+        } catch {
+            setNotice({ ok: false, text: "The document could not be opened." });
         }
     };
 
@@ -133,111 +99,111 @@ function GrievanceDetail() {
 
     const handleStageClick = async (stage) => {
         if (stage === grievance.currentStatus || saving) return;
-        if (stage === "Rejected" && !window.confirm("Reject this grievance?")) return;
+        if (stage === "Rejected" && !window.confirm("Reject this grievance? The citizen will see it as Rejected.")) return;
         const updated = await update({ currentStatus: stage });
         if (!updated) return;
-
-        // Show confetti & popup when "Resolution Provided" is clicked 🎊
-        if (stage === "Resolution Provided") {
-            setShowPopup(true);
-            setShowConfetti(true);
-            setTimeout(() => {
-                setShowPopup(false);
-                setShowConfetti(false);
-                navigate("/clients");
-            }, 3000);
-        } else {
-            setTimeout(() => navigate("/clients"), 1200);
-        }
+        setNotice({ ok: true, text: stage === "Resolution Provided" ? "Grievance resolved. Returning to the list…" : `Status changed to ${stage}. Returning to the list…` });
+        setTimeout(() => navigate("/clients"), stage === "Resolution Provided" ? 2000 : 1200);
     };
 
     return (
-        <div className="w-full mx-auto mt-10 p-8 bg-white shadow-lg rounded-3xl border border-gray-200">
+        <div>
+            <nav aria-label="Breadcrumb" className="text-sub">
+                <ol className="flex flex-wrap gap-2">
+                    <li><Link to="/clients">Grievances</Link></li>
+                    <li aria-hidden>›</li>
+                    <li aria-current="page" className="tabular-nums">{grievance.grievanceCode}</li>
+                </ol>
+            </nav>
 
-            {/* 🎊 Confetti Animation */}
-            {showConfetti && (
-                <div className="fixed inset-0 z-50 pointer-events-none">
-                    <Confetti numberOfPieces={600} recycle={false} />
-                </div>
-            )}
+            <div className="mt-3 mb-6 flex flex-wrap items-center gap-3">
+                <h1 className="text-[1.9rem] font-extrabold tabular-nums">{grievance.grievanceCode}</h1>
+                <StatusTag status={grievance.currentStatus} />
+            </div>
 
-            {/* Black Opaque Overlay */}
-            {showPopup && <div className="fixed inset-0 bg-black opacity-50 z-40"></div>}
-
-            {/* 🎉 Celebration Popup Message */}
-            {showPopup && (
-                <div className="fixed inset-0 flex justify-center items-center z-50">
-                    <div className="p-6 bg-white rounded-xl shadow-lg text-center">
-                        <h2 className="text-2xl font-bold text-green-600">🎉 Grievance Resolved! 🎉</h2>
-                        <p className="mt-2 text-lg text-gray-700">The issue has been successfully addressed.</p>
-                    </div>
-                </div>
-            )}
-
-            {/* Header Section */}
-            <h2 className="text-2xl font-bold text-gray-800 mb-6">📑 Grievance Details</h2>
-            <p className="text-gray-500 text-sm mb-6">Tracking ID: <span className="font-medium">{grievance.grievanceCode}</span></p>
+            {notice && <p role="status" className={`alert mb-6 ${notice.ok ? "alert-success" : "alert-error"}`}>{notice.text}</p>}
 
             {grievance.isSpam && (
-                <p className="mb-6 p-3 rounded-lg bg-amber-100 text-amber-800 text-sm">
-                    ⚠️ <strong>Possible spam:</strong> {(grievance.spamReasons || []).join(", ") || "flagged by the spam check"}.
-                    Review it before acting; reject it if it is not a genuine grievance.
-                </p>
+                <div className="alert mb-6 border-warn bg-warn-wash">
+                    <p><strong>Possible spam:</strong> {(grievance.spamReasons || []).join(", ") || "flagged by the spam check"}.</p>
+                    <p className="mt-1">Review it before acting; reject it if it is not a genuine grievance.</p>
+                </div>
             )}
 
             <GrievanceSummary grievanceCode={grievance.grievanceCode} initialSummary={grievance.aiSummary} />
 
-            {/* Grid Layout */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-4">
-                    <p className="text-lg"><strong>Complainant Name:</strong> {grievance.complainantName}</p>
-                    <p className="text-lg"><strong>Registered Email:</strong> {grievance.complainantEmail}</p>
-                    <p className="text-lg"><strong>Date of Filing:</strong> {new Date(grievance.createdAt).toISOString().split("T")[0]}</p>
-                    {grievance.category && (
-                        <p className="text-lg">
-                            <strong>Category:</strong> {grievance.category}{grievance.subcategory ? ` › ${grievance.subcategory}` : ""}
-                        </p>
-                    )}
-                    <p className="text-lg"><strong>Issue Description:</strong> {grievance.description}</p>
-                    {grievance.remarks && <p className="text-lg"><strong>Remarks:</strong> {grievance.remarks}</p>}
-                    <label className="text-lg flex items-center">
-                        <strong>AI Assistance Used:</strong>
-                        <input type="checkbox" checked={Boolean(grievance.aiResolved)} disabled={saving}
-                            className="ml-2 w-5 h-5 cursor-pointer accent-green-500" onChange={toggleAiResolved} />
-                    </label>
-                    {grievance.fileName ? (
-                        <p className="text-lg hover:text-blue-700 hover:underline cursor-pointer" onClick={showFile}>
-                            <strong>View Uploaded Document</strong>
-                        </p>
-                    ) : (
-                        <p className="text-lg text-gray-500">No document uploaded</p>
-                    )}
+            <div className="grid gap-8 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+                <div className="space-y-8">
+                    <section className="card p-6" aria-labelledby="case-file">
+                        <h2 id="case-file" className="border-b border-line pb-3 text-lg font-bold">Case file</h2>
+                        <dl>
+                            <Row label="Complainant">{grievance.complainantName}</Row>
+                            <Row label="Email"><a href={`mailto:${grievance.complainantEmail}`}>{grievance.complainantEmail}</a></Row>
+                            <Row label="Filed">{formatDateTime(grievance.createdAt)}</Row>
+                            {grievance.category && (
+                                <Row label="Category">{grievance.category}{grievance.subcategory ? ` › ${grievance.subcategory}` : ""}</Row>
+                            )}
+                            <Row label="Description"><p className="whitespace-pre-wrap">{grievance.description}</p></Row>
+                            {grievance.remarks && <Row label="Remarks">{grievance.remarks}</Row>}
+                            <Row label="Document">
+                                {grievance.fileName ? (
+                                    <button type="button" onClick={showFile} className="inline-flex cursor-pointer items-center gap-2 font-semibold text-peacock-dark underline">
+                                        <FileText size={18} aria-hidden /> View Uploaded Document
+                                    </button>
+                                ) : <span className="text-sub">No document uploaded</span>}
+                            </Row>
+                            <Row label="AI assistance">
+                                <label className="inline-flex cursor-pointer items-center gap-2">
+                                    <input type="checkbox" checked={Boolean(grievance.aiResolved)} disabled={saving}
+                                        className="h-5 w-5 accent-[#0d7f86]" onChange={toggleAiResolved} />
+                                    AI assistance used to handle this grievance
+                                </label>
+                            </Row>
+                        </dl>
+                    </section>
+
+                    <section className="card p-6" aria-labelledby="progress">
+                        <h2 id="progress" className="border-b border-line pb-3 text-lg font-bold">Progress</h2>
+                        <p className="mt-3 text-sub">Set the status. The citizen sees each change in their account.</p>
+                        <div role="group" aria-label="Status" className="mt-4 flex flex-wrap gap-2">
+                            {STAGES.map((stage) => {
+                                const current = grievance.currentStatus === stage;
+                                const reject = stage === "Rejected";
+                                return (
+                                    <button key={stage} type="button" onClick={() => handleStageClick(stage)} disabled={saving}
+                                        aria-pressed={current}
+                                        className={`btn py-2 ${current
+                                            ? (reject ? "bg-bad text-white" : "bg-peacock text-white")
+                                            : (reject ? "btn-danger" : "btn-outline")}`}>
+                                        {stage}
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        {grievance.statusHistory?.length > 0 && (
+                            <>
+                                <h3 className="mt-7 font-bold">History, newest first</h3>
+                                <ol className="mt-3">
+                                    {grievance.statusHistory.slice().reverse().map((entry, index, list) => (
+                                        <li key={index} className="relative flex gap-4 pb-4 last:pb-0">
+                                            {index < list.length - 1 && <span aria-hidden className="absolute top-4 left-[5px] h-full w-0.5 bg-rule" />}
+                                            <span aria-hidden className={`relative mt-1.5 h-3 w-3 flex-none rounded-full ${index === 0 ? "bg-peacock" : "bg-night-soft/50"}`} />
+                                            <div>
+                                                <span className="font-semibold">{describeChange(entry)}</span>
+                                                <span className="block text-sub" style={{ fontSize: "0.9rem" }}>
+                                                    {entry.byName ? `by ${entry.byName}, ` : ""}{formatDateTime(entry.at)}
+                                                </span>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ol>
+                            </>
+                        )}
+                    </section>
                 </div>
 
-                <div className="space-y-6 ">
-                    <div className="p-5 bg-gray-100 rounded-xl">
-                        <h3 className="text-lg font-semibold text-gray-700 mb-3">📌 Grievance Progress</h3>
-                        <div className="flex flex-wrap gap-3">
-                            {Object.keys(stageColors).map((stage) => (
-                                <button key={stage} onClick={() => handleStageClick(stage)} disabled={saving}
-                                    className={`px-4 py-2 text-sm font-medium rounded-full transition cursor-pointer transform duration-200 ${
-                                        grievance.currentStatus === stage ? `scale-105 shadow-lg ${stageColors[stage].active}` : `${stageColors[stage].default}`
-                                    }`}
-                                >{stage}</button>
-                            ))}
-                        </div>
-                        {grievance.statusHistory?.length > 0 && (
-                            <ol className="mt-4 space-y-1 text-sm text-gray-600">
-                                {grievance.statusHistory.slice().reverse().map((entry, index) => (
-                                    <li key={index}>
-                                        <span className="font-medium text-gray-800">{describeChange(entry)}</span>
-                                        {entry.byName ? ` by ${entry.byName}` : ""} — {formatDateTime(entry.at)}
-                                    </li>
-                                ))}
-                            </ol>
-                        )}
-                    </div>
-
+                <div className="xl:sticky xl:top-6 xl:self-start">
                     <GrievanceAssistant grievance={grievance} />
                 </div>
             </div>

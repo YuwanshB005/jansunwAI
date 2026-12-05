@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Bot } from "lucide-react";
 import { loadChat, saveChat } from "../utilities/chat-storage";
 
 // Only the latest turns go back to the server; it keeps the last 20 too.
@@ -48,27 +49,27 @@ const ChatPanel = ({ endpoint, storageKey, title, emptyText, placeholder, childr
   }
 
   return (
-    <div className="p-5 bg-white border border-gray-200 rounded-xl shadow-sm flex flex-col">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="text-lg font-semibold text-gray-700">{title}</h3>
+    <div className="card flex flex-col">
+      <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-3">
+        <h2 className="flex items-center gap-2 text-lg font-bold"><Bot size={20} className="text-peacock-dark" aria-hidden />{title}</h2>
         <button
           type="button"
           onClick={() => { setMessages([]); setError(""); }}
           disabled={loading || !messages.length}
-          className="text-sm font-semibold text-green-700 hover:text-green-900 disabled:text-gray-400 cursor-pointer disabled:cursor-default"
+          className="btn btn-ghost py-1.5"
         >
           New conversation
         </button>
       </div>
 
-      {children}
+      {children && <div className="border-b border-line px-5 py-3">{children}</div>}
 
-      <div className="h-80 overflow-y-auto bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-3" aria-live="polite">
-        {messages.length === 0 && !loading && <p className="text-sm text-gray-500">{emptyText}</p>}
+      <div className="h-96 space-y-3 overflow-y-auto bg-canvas px-5 py-4" aria-live="polite">
+        {messages.length === 0 && !loading && <p className="text-sub">{emptyText}</p>}
         {messages.map((message, index) => (
           <div key={index} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
-            <p className={`max-w-[85%] rounded-lg px-3 py-2 text-sm leading-6 whitespace-pre-wrap ${
-              message.role === "user" ? "bg-green-700 text-white" : "bg-white border border-gray-200 text-gray-800"
+            <p className={`max-w-[88%] rounded-lg px-4 py-2.5 leading-relaxed whitespace-pre-wrap ${
+              message.role === "user" ? "bg-peacock text-white" : "border border-line bg-white text-text"
             }`}>
               {message.text}
             </p>
@@ -76,15 +77,15 @@ const ChatPanel = ({ endpoint, storageKey, title, emptyText, placeholder, childr
         ))}
         {loading && (
           <div className="flex justify-start" aria-label="Waiting for the answer">
-            <span className="w-5 h-5 border-2 border-green-700 border-t-transparent rounded-full animate-spin"></span>
+            <span className="flex items-center gap-2 text-sub"><span className="h-4 w-4 animate-spin rounded-full border-2 border-peacock border-t-transparent" aria-hidden />Thinking…</span>
           </div>
         )}
         <div ref={threadEndRef} />
       </div>
 
-      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
-
-      <div className="mt-3 flex gap-2">
+      <div className="border-t border-line p-4">
+        {error && <p role="alert" className="alert alert-error mb-3">{error}</p>}
+        <div className="flex items-end gap-2">
         <textarea
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
@@ -98,18 +99,19 @@ const ChatPanel = ({ endpoint, storageKey, title, emptyText, placeholder, childr
           aria-label="Question for the AI assistant"
           rows={2}
           maxLength={2000}
-          className="flex-1 p-2 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-green-600"
+          className="field resize-none"
         />
         <button
           type="button"
           onClick={send}
           disabled={loading || !question.trim()}
-          className="px-5 bg-green-700 hover:bg-green-800 disabled:bg-gray-400 text-white font-semibold rounded-lg cursor-pointer disabled:cursor-default"
+          className="btn btn-primary flex-none"
         >
           Send
         </button>
+        </div>
+        <p className="mt-2 text-sub" style={{ fontSize: "0.88rem" }}>Enter sends; Shift+Enter starts a new line. AI answers can be wrong, so check before acting.</p>
       </div>
-      <p className="mt-1 text-xs text-gray-500">Enter to send, Shift+Enter for a new line. AI answers can be wrong; check before acting.</p>
     </div>
   );
 };
