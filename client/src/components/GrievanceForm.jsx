@@ -1,8 +1,8 @@
-import { useState } from "react";
-import { useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import toast, { Toaster } from "react-hot-toast"; // For notifications
-import { useNavigate } from "react-router-dom";
+
 const GrievanceForm = () => {
   const { department } = useParams();
   const [category, setCategory] = useState("");
@@ -10,7 +10,30 @@ const GrievanceForm = () => {
   const [description, setDescription] = useState("");
   const [remarks, setRemarks] = useState("");
   const [file, setFile] = useState(null);
+  const [categories, setCategories] = useState({});
+  const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
+
+  // Filing needs an account: send visitors to the login page first.
+  useEffect(() => {
+    let active = true;
+    fetch("/api/local/user/username", { credentials: "include" })
+      .then((response) => { if (active && response.status === 401) navigate("/login"); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [navigate]);
+
+  // Each department has its own categories and subcategories.
+  useEffect(() => {
+    let active = true;
+    fetch("/api/local/departments")
+      .then((response) => (response.ok ? response.json() : []))
+      .then((departments) => {
+        if (active) setCategories(departments.find((d) => d.name === department)?.categories || {});
+      })
+      .catch(() => { if (active) setCategories({}); });
+    return () => { active = false; };
+  }, [department]);
 
   const handleFileChange = (e) => {
     setFile(e.target.files[0]); // Store selected file
@@ -19,26 +42,9 @@ const GrievanceForm = () => {
   async function handleSubmit(e) {
     e.preventDefault();
 
+    setSubmitting(true);
     try {
-      // Step 1: Check if the description is spam
-      const spamResponse = await fetch("/api/spam/predict", {
-        method: "POST",
-        body: JSON.stringify({ description }),
-        headers: {
-          "Content-Type": "application/json",
-        },
-      });
-
-      const spamResult = await spamResponse.json();
-
-      if (spamResult.spam) {
-        toast.error("Spam detected! Cannot submit grievance.", {
-          style: { backgroundColor: "#ff4d4d", color: "white" },
-        });
-        return;
-      }
-
-      // Step 2: Upload the supporting PDF, if one was chosen
+      // Step 1: Upload the supporting PDF, if one was chosen
       let fileName;
       if (file) {
         const upload = new FormData();
@@ -49,6 +55,10 @@ const GrievanceForm = () => {
           credentials: "include",
         });
         const uploadResult = await uploadResponse.json().catch(() => ({}));
+        if (uploadResponse.status === 401) {
+          navigate("/login");
+          return;
+        }
         if (uploadResponse.status !== 201) {
           toast.error(uploadResult.error || "Failed to upload document");
           return;
@@ -56,7 +66,7 @@ const GrievanceForm = () => {
         fileName = uploadResult.filename;
       }
 
-      // Step 3: Submit the grievance
+      // Step 2: Submit the grievance (the server flags possible spam for review)
       const response = await fetch("/api/local/grievance", {
         method: "POST",
         body: JSON.stringify({
@@ -77,41 +87,22 @@ const GrievanceForm = () => {
         toast.success("Grievance submitted successfully!");
         setTimeout(() => {
           navigate("/homepage");
-      }, 1000);
+        }, 1000);
+      } else if (response.status === 401) {
+        navigate("/login");
       } else {
-        toast.error("Failed to submit grievance");
+        const result = await response.json().catch(() => ({}));
+        toast.error(result.error || "Failed to submit grievance");
       }
     } catch (err) {
       console.error(err);
       toast.error("Failed to submit grievance");
+    } finally {
+      setSubmitting(false);
     }
   }
 
-  const mainCategories = [
-    { value: "billing", label: "Billing Issues" },
-    { value: "technical", label: "Technical Problems" },
-    { value: "customer_service", label: "Customer Service" },
-    { value: "general", label: "General Inquiry" },
-  ];
-
-  const subcategories = {
-    billing: [
-      { value: "payment_failed", label: "Payment Failed" },
-      { value: "refund", label: "Refund Request" },
-    ],
-    technical: [
-      { value: "login_issue", label: "Login Issue" },
-      { value: "app_crash", label: "App Crashing" },
-    ],
-    customer_service: [
-      { value: "response_delay", label: "Delayed Response" },
-      { value: "miscommunication", label: "Miscommunication" },
-    ],
-    general: [
-      { value: "feedback", label: "Feedback" },
-      { value: "other", label: "Other" },
-    ],
-  };
+  const mainCategories = Object.keys(categories);
 
   return (
     <div className="min-h-screen flex">
@@ -156,7 +147,7 @@ const GrievanceForm = () => {
             </label>
             <select
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
+              onChange={(e) => { setCategory(e.target.value); setSubcategory(""); }}
               required
               className="w-full border border-gray-300 rounded-lg px-4 py-3 text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
@@ -164,8 +155,8 @@ const GrievanceForm = () => {
                 Select a category
               </option>
               {mainCategories.map((cat) => (
-                <option key={cat.value} value={cat.value}>
-                  {cat.label}
+                <option key={cat} value={cat}>
+                  {cat}
                 </option>
               ))}
             </select>
@@ -187,9 +178,9 @@ const GrievanceForm = () => {
                 {category ? "Select a subcategory" : "Select a main category first"}
               </option>
               {category &&
-                subcategories[category]?.map((subcat) => (
-                  <option key={subcat.value} value={subcat.value}>
-                    {subcat.label}
+                categories[category]?.map((subcat) => (
+                  <option key={subcat} value={subcat}>
+                    {subcat}
                   </option>
                 ))}
             </select>
@@ -227,7 +218,7 @@ const GrievanceForm = () => {
           {/* Upload PDF */}
           <div className="mb-6">
             <label className="block text-lg font-semibold text-gray-700 mb-2">
-              Upload Supporting Document (PDF)
+              Upload Supporting Document (PDF, up to 4 MB)
             </label>
             <input
               type="file"
@@ -241,6 +232,7 @@ const GrievanceForm = () => {
           <div className="flex justify-center">
             <button
               type="submit"
+              disabled={submitting}
               className=" w-[23vw] bg-gradient-to-r from-[#ffb703] to-[#fb8500] text-white px-6 py-3 text-white py-3 rounded-full font-semibold shadow-md hover:shadow-lg hover:cursor-pointer transition-all duration-300"
             >
               Submit Grievance

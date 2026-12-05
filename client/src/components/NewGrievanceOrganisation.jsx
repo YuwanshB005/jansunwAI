@@ -1,4 +1,3 @@
-import React from "react";
 import financialServicesGif from "../assets/Bank.gif";
 import labourEmploymentGif from "../assets/Labour.gif";
 import taxesGif from "../assets/Income.gif";

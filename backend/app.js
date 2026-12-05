@@ -7,23 +7,48 @@ const userRouter = require("./routers/user");
 const grievanceRouter = require("./routers/grievance");
 const staffRouter = require("./routers/staff");
 const analyzerRouter = require("./routers/analyzer");
+const contactRouter = require("./routers/contact");
 const localAiRouter = require("./routers/local-ai");
 const Grievance = require("./models/grievance");
+const Staff = require("./models/staff");
 const { readSessions, checkLogin } = require("./middlewares/auth");
-const { MAX_UPLOAD_BYTES, uploadsBucket, isPdf, storedFileName, findStoredFile } = require("./utils/files");
+const { ensureConnected } = require("./connection");
+const { DEPARTMENT_LIST } = require("./departments");
+const {
+    MAX_UPLOAD_BYTES, uploadsBucket, isPdf, storedFileName, findStoredFile, deleteStaleUploads,
+} = require("./utils/files");
 const asyncHandler = require("./utils/async-handler");
 
 const app = express();
+app.disable("x-powered-by");
+
+// The frontends call the API through same-origin proxies (Vite locally,
+// Vercel rewrites in production), so CORS only matters for direct callers.
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || "http://localhost:5173,http://localhost:5174")
+    .split(",").map((origin) => origin.trim()).filter(Boolean);
 
 app.use(cookieParser());
-app.use(cors({
-    origin: ["http://localhost:5173", "http://localhost:5174"],
-    credentials: true,
-    optionsSuccessStatus: 200,
-}));
+app.use(cors({ origin: allowedOrigins, credentials: true, optionsSuccessStatus: 200 }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(readSessions);
+
+app.get("/health", (_req, res) => {
+    const ready = mongoose.connection.readyState === 1;
+    res.status(ready ? 200 : 503).json({ status: ready ? "ok" : "connecting" });
+});
+
+// Serverless instances start without a connection; wait for it on every request.
+app.use(asyncHandler(async (_req, _res, next) => {
+    await ensureConnected();
+    next();
+}));
+
+// Departments, categories and subcategories for the citizen grievance form.
+app.get("/departments", (_req, res) => {
+    res.set("Cache-Control", "public, max-age=3600");
+    res.json(DEPARTMENT_LIST.map(({ key, name, categories }) => ({ key, name, categories })));
+});
 
 const upload = multer({
     storage: multer.memoryStorage(),
@@ -45,19 +70,20 @@ app.post("/upload", checkLogin, upload.single("file"), asyncHandler(async (req, 
     const filename = storedFileName(req.file.originalname);
     await new Promise((resolve, reject) => {
         bucket.openUploadStream(filename, {
-            metadata: { contentType: "application/pdf", uploadedBy: req.user.user.email },
+            metadata: { contentType: "application/pdf", uploadedBy: req.user.user.email, attached: false },
         })
             .on("finish", resolve)
             .on("error", reject)
             .end(req.file.buffer);
     });
     res.status(201).json({ message: "File uploaded successfully", filename });
+    deleteStaleUploads().catch((error) => console.warn(`Could not delete stale uploads (${error.name}).`));
 }));
 
 // The uploader, and staff of the department the file's grievance belongs to.
 async function canReadFile(req, file) {
     if (req.user && file.metadata?.uploadedBy === req.user.user.email) return true;
-    if (!req.staff) return false;
+    if (!req.staff || !(await Staff.exists({ _id: req.staff._id, active: true }))) return false;
     return Boolean(await Grievance.exists({ fileName: file.filename, department: req.staff.departmentName }));
 }
 
@@ -85,12 +111,9 @@ function sendFile(disposition) {
 app.get("/file/:filename", sendFile("inline"));
 app.get("/download/:filename", sendFile("attachment"));
 
-app.get("/health", (_req, res) => {
-    const ready = mongoose.connection.readyState === 1;
-    res.status(ready ? 200 : 503).json({ status: ready ? "ok" : "connecting" });
-});
 app.use("/user", userRouter);
 app.use("/staff", staffRouter);
+app.use("/contact", contactRouter);
 app.use("/grievance", grievanceRouter);
 app.use("/api/ai", localAiRouter);
 app.use("/api/analyzer", analyzerRouter);
@@ -105,9 +128,13 @@ app.use((error, _req, res, _next) => {
     if (error.type === "entity.too.large") {
         return res.status(413).json({ message: "The request is too large." });
     }
+    if (error.databaseUnavailable) {
+        console.error(`Database unavailable (${error.name}).`);
+        return res.status(503).json({ message: "The service is temporarily unavailable. Please try again shortly." });
+    }
     if (error instanceof multer.MulterError) {
         const tooLarge = error.code === "LIMIT_FILE_SIZE";
-        const message = tooLarge ? "PDF files must be 5 MB or smaller" : "Upload PDF files in the expected field";
+        const message = tooLarge ? "PDF files must be 4 MB or smaller" : "Upload PDF files in the expected field";
         return res.status(tooLarge ? 413 : 400).json({ error: message, message, detail: message });
     }
     if (error instanceof mongoose.Error.CastError) {

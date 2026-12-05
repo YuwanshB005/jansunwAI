@@ -1,9 +1,7 @@
 import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 
 // Components
 import Footer from "../components/Footer";
-import Navbar from "../components/Navbar";
 import Features from "../components/Features";
 import Services from "../components/Services";
 import OnlineServices from "../components/OnlineServices";
@@ -11,19 +9,10 @@ import HeroSection from "../components/HeroSection";
 import { toast, ToastContainer } from "react-toastify";
 
 const LandingPage = () => {
-  const navigate = useNavigate();
     useEffect(() => {
-      const showToast = localStorage.getItem("showLoginToast"); // ✅ Check flag in localStorage
-      console.log("🚀 Checking Local Storage:", showToast); 
-  
-      if (showToast === "true") {
-        console.log("🚀 Showing toast");
-          // localStorage.removeItem("showLoginToast"); // ✅ Remove flag before showing toast
-          toast.success("Signed Out Successfully!", { position: "top-center", autoClose: 3000 }); // ✅ Show toast
-          setTimeout(() => {
-            localStorage.removeItem("showLoginToast");
-          }
-          , 3000);
+      if (localStorage.getItem("showSignedOutToast") === "true") {
+        localStorage.removeItem("showSignedOutToast");
+        toast.success("Signed Out Successfully!", { position: "top-center", autoClose: 3000 });
       }
   }, []);
 
@@ -34,9 +23,6 @@ const LandingPage = () => {
     };
   }, []);
 
-  const handleNavigate = async () => {
-    navigate("/login");
-  };
 
   return (
     <div className="overflow-x-hidden w-full">

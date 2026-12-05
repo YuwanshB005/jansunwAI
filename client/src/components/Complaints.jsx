@@ -1,4 +1,10 @@
+import NewGrievanceOrganisation from "./NewGrievanceOrganisation";
+
+// "Submit Complaints": choose a department, then fill in its grievance form.
 export default function Complaints() {
-  return <h1 className="text-3xl text-center mt-10">Submit Your Complaint</h1>;
-  
+  return (
+    <div className="p-6">
+      <NewGrievanceOrganisation />
+    </div>
+  );
 }

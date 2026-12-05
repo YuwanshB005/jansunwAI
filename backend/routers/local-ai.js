@@ -1,21 +1,22 @@
 const express = require("express");
 const { providerJson, geminiGenerate, reportFailure } = require("../utils/providers");
+const { checkLogin } = require("../middlewares/auth");
+const { isLimited, recordHit, limitMessage } = require("../utils/rate-limit");
+const asyncHandler = require("../utils/async-handler");
 
 const router = express.Router();
 const assembly = "https://api.assemblyai.com/v2";
-const localOrigins = new Set([
-    "http://localhost:5173", "http://127.0.0.1:5173",
-]);
 
-router.use((req, res, next) => {
-    const origin = req.get("Origin");
-    if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)
-        || req.get("X-Jansunwai-Local") !== "1" || (origin && !localOrigins.has(origin))) {
-        return res.status(403).json({ message: "Open the local citizen app to use the chatbot." });
-    }
+// Logged-in citizens only, with a per-user limit, since every call costs money.
+router.use(checkLogin, asyncHandler(async (req, res, next) => {
     res.set("Cache-Control", "no-store");
+    const userId = String(req.user.user._id);
+    if (await isLimited("ai", userId)) {
+        return res.status(429).json({ message: limitMessage("ai") });
+    }
+    await recordHit("ai", userId);
     next();
-});
+}));
 
 router.post("/chat", async (req, res) => {
     const question = typeof req.body?.question === "string" ? req.body.question.trim() : "";

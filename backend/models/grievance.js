@@ -4,26 +4,40 @@ const mongoose = require("mongoose");
 // "Resolution Provided" is what both apps use for a closed grievance;
 // "Resolved" is kept so older records still validate.
 const STATUSES = ["Complaint Filed", "Under Review", "Investigation", "Resolution Provided", "Resolved", "Rejected"];
+const CLOSED_STATUSES = ["Resolution Provided", "Resolved", "Rejected"];
+
+// One entry per change: who changed what, and when (audit trail).
+const historySchema = new mongoose.Schema({
+  status: { type: String, enum: STATUSES },
+  aiResolved: Boolean,
+  byName: String,
+  byEmail: String,
+  at: { type: Date, default: Date.now },
+}, { _id: false });
 
 const GrievanceSchema = new mongoose.Schema({
   grievanceCode: { type: String, unique: true },
   complainantName: String,
-  complainantEmail: String,
+  complainantEmail: { type: String, index: true },
   dateOfReceipt: Date,
-  department: { type: String, required: true, trim: true, maxlength: 200 },
+  department: { type: String, required: true, trim: true, maxlength: 200, index: true },
   category: { type: String, trim: true, maxlength: 100 },
   subcategory: { type: String, trim: true, maxlength: 100 },
   remarks: { type: String, trim: true, maxlength: 1000 },
   percentageCompletion: Number,
+  // Set by the server's spam assessment; grievances are flagged, never blocked.
   isSpam: { type: Boolean, default: false },
+  spamScore: Number,
+  spamReasons: [String],
   aiResolved: { type: Boolean, default: false },
   description: { type: String, required: true, trim: true, maxlength: 5000 },
   fileName: { type: String, trim: true, maxlength: 200 },
   currentStatus: { type: String, enum: STATUSES, default: "Complaint Filed" },
+  statusHistory: [historySchema],
 }, { timestamps: true });
 
 // A random suffix makes tracking codes hard to guess; anyone with a code can
-// read the grievance, because the public tracking page needs no login.
+// read the grievance's status, because the public tracking page needs no login.
 GrievanceSchema.pre("save", function () {
   if (!this.grievanceCode) {
     this.grievanceCode = `GRV-${Date.now()}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
@@ -33,3 +47,4 @@ GrievanceSchema.pre("save", function () {
 const Grievance = mongoose.model("Grievance", GrievanceSchema);
 module.exports = Grievance;
 module.exports.STATUSES = STATUSES;
+module.exports.CLOSED_STATUSES = CLOSED_STATUSES;

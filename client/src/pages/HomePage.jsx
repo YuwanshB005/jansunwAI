@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { FiMenu, FiX } from "react-icons/fi"; // Import icons for burger menu
-import Header from "../components/Header";
 import Footer from "../components/Footer";
 import HomeHeader from "../components/HomeHeader";
 import Home from "../components/Home";
@@ -17,7 +16,6 @@ import ChangePassword from "../components/ChangePassword";
 import AccountDetails from "../components/AccountDetails";
 import Chatbot from "../components/Chatbot"; // <-- Import your new Chatbot component
 import { useNavigate } from 'react-router';
-import { deleteCookie } from "../utilities/cookie";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
@@ -30,8 +28,7 @@ function Sidebar({ setActivePage }) {
       credentials: "include",
     })
       .then(() => {
-        localStorage.setItem("showLoginToast", "true");
-        deleteCookie("token");
+        localStorage.setItem("showSignedOutToast", "true");
         navigate("/");
       })
       .catch(err => console.error("Logout error", err));
@@ -105,13 +102,10 @@ function SidebarItem({ icon, text, special, onClick }) {
 function HomePage() {
   useEffect(() => {
     const showToast = localStorage.getItem("showLoginToast");
-    const profileUpdateToast = localStorage.getItem("showProfileUpdateToast");
 
     if (showToast === "true") {
       toast.success("Welcome back!", { position: "top-center", autoClose: 3000 });
-      setTimeout(() => {
-        localStorage.removeItem("showLoginToast");
-      }, 3000);
+      localStorage.removeItem("showLoginToast");
     }
   }, []);
 
@@ -181,7 +175,6 @@ function HomePage() {
     <div className="flex flex-col min-h-screen bg-gray-100">
       <ToastContainer autoClose={3000} position="top-center" />
 
-      {/* <Header /> */}
       <HomeHeader />
 
       {/* Mobile Menu Icon */}

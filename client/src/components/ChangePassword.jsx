@@ -1,21 +1,81 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Eye, EyeOff, CheckCircle, Lock } from "lucide-react";
 
+const MIN_PASSWORD = 8;
+
+function PasswordField({ label, value, onChange, placeholder, visible, onToggle, valid, autoComplete }) {
+  return (
+    <div>
+      <label className="text-sm font-semibold text-gray-600">{label}</label>
+      <div className="flex items-center border rounded-lg p-2 mt-1 bg-gray-100 focus-within:ring-2 focus-within:ring-indigo-400">
+        <input
+          type={visible ? "text" : "password"}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="w-full bg-transparent outline-none px-2"
+          placeholder={placeholder}
+          autoComplete={autoComplete}
+          aria-label={label}
+          required
+        />
+        {valid && <CheckCircle className="text-green-500 mr-3" size={20} />}
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+          className="text-gray-500 hover:text-gray-700"
+        >
+          {visible ? <EyeOff size={20} /> : <Eye size={20} />}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 const ChangePassword = () => {
+  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showNewPassword, setShowNewPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [visible, setVisible] = useState({ current: false, new: false, confirm: false });
   const [errorMessage, setErrorMessage] = useState(null);
+  const [saving, setSaving] = useState(false);
 
-  const handleSubmit = (e) => {
+  const toggle = (field) => setVisible((previous) => ({ ...previous, [field]: !previous[field] }));
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (newPassword.length < MIN_PASSWORD) {
+      setErrorMessage(`The new password must be at least ${MIN_PASSWORD} characters.`);
+      return;
+    }
     if (newPassword !== confirmPassword) {
       setErrorMessage("Passwords do not match!");
       return;
     }
     setErrorMessage(null);
-    alert("Password changed successfully!");
+    setSaving(true);
+    try {
+      const response = await fetch("/api/local/user/password", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setErrorMessage(result.message || "Could not change your password. Please try again.");
+        return;
+      }
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      alert("Password changed successfully!");
+    } catch {
+      setErrorMessage("Could not reach the server. Please try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -41,70 +101,47 @@ const ChangePassword = () => {
 
           {/* Error Message */}
           {errorMessage && (
-            <div className="bg-red-100 text-red-700 p-3 rounded-md text-center mb-4 font-semibold">
+            <div role="alert" className="bg-red-100 text-red-700 p-3 rounded-md text-center mb-4 font-semibold">
               {errorMessage}
             </div>
           )}
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* New Password */}
-            <div>
-              <label className="text-sm font-semibold text-gray-600">
-                New Password
-              </label>
-              <div className="flex  items-center border  rounded-lg p-2 mt-1 bg-gray-100 focus-within:ring-2 focus-within:ring-indigo-400">
-                <input
-                  type={showNewPassword ? "text" : "password"}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full bg-transparent outline-none px-2"
-                  placeholder="Enter new password"
-                  required
-                />
-                {newPassword.length >= 8 && (
-                  <CheckCircle className="text-green-500 mr-3" size={20} />
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowNewPassword(!showNewPassword)}
-                  className="text-gray-500 hover:text-gray-700"
-                >
-                  {showNewPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                </button>
-              </div>
-            </div>
-
-            {/* Confirm Password */}
-            <div>
-              <label className="text-sm  font-semibold text-gray-600">
-                Confirm Password
-              </label>
-              <div className="flex items-center  border rounded-lg p-2 mt-1 bg-gray-100 focus-within:ring-2 focus-within:ring-indigo-400">
-                <input
-                  type={showConfirmPassword ? "text" : "password"}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full bg-transparent outline-none px-2"
-                  placeholder="Re-enter password"
-                  required
-                />
-                {newPassword === confirmPassword && confirmPassword && (
-                  <CheckCircle className="text-green-500 mr-3" size={20} />
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="text-gray-500 hover:text-gray-700"
-                >
-                  {showConfirmPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                </button>
-              </div>
-            </div>
+            <PasswordField
+              label="Current Password"
+              value={currentPassword}
+              onChange={setCurrentPassword}
+              placeholder="Enter current password"
+              visible={visible.current}
+              onToggle={() => toggle("current")}
+              autoComplete="current-password"
+            />
+            <PasswordField
+              label="New Password"
+              value={newPassword}
+              onChange={setNewPassword}
+              placeholder="Enter new password"
+              visible={visible.new}
+              onToggle={() => toggle("new")}
+              valid={newPassword.length >= MIN_PASSWORD}
+              autoComplete="new-password"
+            />
+            <PasswordField
+              label="Confirm Password"
+              value={confirmPassword}
+              onChange={setConfirmPassword}
+              placeholder="Re-enter password"
+              visible={visible.confirm}
+              onToggle={() => toggle("confirm")}
+              valid={Boolean(confirmPassword) && newPassword === confirmPassword}
+              autoComplete="new-password"
+            />
 
             {/* Submit Button */}
             <button
               type="submit"
+              disabled={saving}
               className="w-full bg-gradient-to-r from-[#ffb703] to-[#fb8500] text-white py-3 rounded-full font-semibold shadow-md hover:shadow-lg transition-all duration-300"
             >
               Change Password ➜
@@ -112,13 +149,9 @@ const ChangePassword = () => {
 
             {/* Links */}
             <div className="text-center mt-4 text-sm text-gray-600">
-              <a href="#" className="hover:text-indigo-700 transition">
-                Forgot Password?
-              </a>{" "}
-              |{" "}
-              <a href="#" className="hover:text-indigo-700 ml-2 transition">
+              <Link to="/homepage/contact" className="hover:text-indigo-700 transition">
                 Need Help?
-              </a>
+              </Link>
             </div>
           </form>
         </div>

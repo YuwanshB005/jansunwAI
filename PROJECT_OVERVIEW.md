@@ -1,12 +1,12 @@
 # JansunwAI: project overview
 
-JansunwAI is a hackathon prototype for citizens to file grievances and for
-staff to review them. It has a React citizen app, a React admin app, an Express
-and MongoDB API, and separate Python experiments for spam and category models.
+JansunwAI lets citizens file grievances with government departments and lets
+department staff review them. It has a React citizen app (`client/`), a React
+admin app (`admin/`), and an Express + MongoDB API (`backend/`).
 
 ## Start and stop locally
 
-Use Node.js 22 and Python 3.11, then run these from the project folder.
+Use Node.js 22 or newer, then run these from the project folder.
 
 ```sh
 ./start.sh
@@ -14,94 +14,80 @@ Use Node.js 22 and Python 3.11, then run these from the project folder.
 ```
 
 `start.sh` installs dependencies on the first run and starts the
-[citizen app](http://localhost:5173), [admin app](http://localhost:5174),
-Express API on port 5050, and spam checker on port 8000. It reads the Atlas,
-Gemini, and AssemblyAI settings from the ignored `.env.local` file and
-generates a JWT signing secret if needed. Logs are in `.local-run/`.
-Running `start.sh` again restarts the whole stack, first stopping leftover
-project processes on those ports (such as a manual `npm run dev`). A service
-that crashes is restarted automatically. `kill.sh` stops the four local
-services, their subprocesses and any such leftovers. Atlas runs separately.
+[citizen app](http://localhost:5173), the [admin app](http://localhost:5174),
+and the Express API on port 5050. It reads the Atlas, Gemini, and AssemblyAI
+settings from the ignored `.env.local` file and generates a JWT signing secret
+if needed. Logs are in `.local-run/`. Running `start.sh` again restarts
+everything, first stopping leftover project processes on those ports; a
+service that crashes is restarted automatically. `kill.sh` stops everything.
 
-The admin app needs a staff account. Create one (you are asked for a
-password) with a department key such as `posts`, or `all` for any department:
+The admin app needs a staff account. Create the first one (you are asked for a
+password) with a department key such as `posts`, or `all` for an administrator
+who can review any department and manage other staff from the admin app:
 
 ```sh
-cd backend && npm run create-staff -- --email officer@example.gov.in --name "A. Officer" --department posts
+cd backend && npm run create-staff -- --email officer@example.gov.in --name "A. Officer" --department all
 ```
 
-Run the backend tests with `cd backend && npm test`. They start a throwaway
-local `mongod` (never the Atlas database) and skip if `mongod` is not installed.
+## Tests and checks
 
-**Original assessment:** I reviewed the code and built both React apps successfully on
-26 November 2026. I did not verify an end-to-end flow with MongoDB, AI providers,
-or the Python services. “Partial” means the code path exists but is incomplete
-or depends on a service that was not running during this review.
+| Package | Commands |
+|---|---|
+| `backend` | `npm test` (uses `MONGO_TEST_URI`, or starts a throwaway local `mongod`; never Atlas) |
+| `client`, `admin` | `npm run lint`, `npm test`, `npm run build` |
 
-## Implemented features
+GitHub Actions (`.github/workflows/ci.yml`) runs all of these on every push to
+`main` and on pull requests, plus `npm audit --omit=dev`.
 
-### Citizen pages and department selection — Working as UI
-Landing, FAQ, and department selection screens build and can navigate locally.
-**Improve:** remove placeholder content and make the department list configurable.
+## What it does
 
-### Citizen accounts and profile — Partial
-Signup, login, profile read, and profile update routes exist. They require
-MongoDB. Cookie settings and token handling need repair before a reliable local
-or production login flow. **Improve:** use server-managed HttpOnly sessions,
-validate input, and add account recovery.
+**Citizens** sign up, log in, choose a department, pick a category and
+subcategory, describe the problem, and may attach a PDF (up to 4 MB). Each
+grievance gets a code such as `GRV-…`. The dashboard and Account Activity list
+the citizen's grievances; anyone with a code can see its status only. Citizens
+can edit their profile, change their password, ask the Gemini chatbot (with
+Hindi voice input through AssemblyAI), and send a message from the Contact page.
 
-### Grievance submission and spam check — Partial
-The form calls a Python spam endpoint before the Express submission endpoint.
-The spam service has a model file, but no dependency or startup instructions;
-the form also sends category, remarks, and file fields that the API does not
-persist. **Improve:** define one request schema, persist all intended fields,
-and test the full submission flow.
+**Staff** log in for one department and see only its grievances. They change
+the status (including Rejected), mark AI assistance, open attached documents,
+ask the AI PDF Analyzer questions about a PDF, download a PDF report, and see
+Insights built from the department's data. Every change is recorded with who
+made it. Administrators (department `all`) also manage staff accounts and read
+Contact messages.
 
-### Citizen grievance dashboard and tracking — Partial
-The API can list a user's grievances and find one by tracking code. The pages
-render statuses, but a database is required. The tracking endpoint currently
-returns personal details without authentication. **Improve:** restrict the
-public response to safe status fields and add an authenticated detail view.
+**Spam** is flagged for staff review, never blocked. The trained model
+(`scripts/model.pkl`, exported to `backend/spam-model.json` by
+`scripts/export_spam_model.py`) misclassifies many genuine complaints, so it
+only flags when very confident; simple rules catch links, promotional wording,
+and repeated or very short text.
 
-### Supporting document upload — Not working end to end
-The API has GridFS upload and download routes, but the citizen form sends the
-file inside JSON and never calls `/upload`. **Improve:** upload with `FormData`,
-store the returned file ID on the grievance, and validate access and file type.
+**Security**: sessions are HttpOnly cookies (2 hours for citizens, 8 for
+staff); five failed logins lock an account for 15 minutes; AI features are
+limited to 20 requests per 10 minutes per citizen; uploads must be real PDFs.
 
-### Admin review and status updates — Partial
-The admin app lists grievances and can update status through Express. Its login
-only redirects to the dashboard, while admin read and update routes are open.
-**Improve:** add real staff authentication, roles, and an audit trail.
+## Deploy to Vercel
 
-### Admin analytics — Partial
-Some status counts use grievance data. Category, monthly, and scatter charts
-use fixed sample values; the spam count is hardcoded. **Improve:** derive all
-charts from stored records and show the reporting period and filters.
+The repository deploys as three Vercel projects:
 
-### PDF grievance report — Partial
-The admin app creates a PDF from grievance data. The AI solution request used
-an exposed browser-side key, so that part is disabled. **Improve:** keep basic
-report export and add AI summaries later through an authenticated server API.
+| Project | Root directory | Notes |
+|---|---|---|
+| `jansunwai-api` | `backend` | Express app as one Node.js function (`api/index.js`, `vercel.json`) |
+| `jansunwai-citizen` | `client` | Vite build; `vercel.json` proxies `/api/*` to the API project |
+| `jansunwai-admin` | `admin` | Same as the citizen app |
 
-### AI chatbot and Hindi voice input — Not working by default
-The citizen app has Gemini chat and AssemblyAI transcription code, but no keys
-are configured and both providers are called directly from the browser.
-**Improve:** move provider calls and secrets to the server, then test Hindi
-input, errors, and timeouts.
+1. Create the API project and set its environment variables: `MONGO_URI`,
+   `JWT_SECRET` (a new long random value, not the local one), `GEMINI_API_KEY`,
+   `ASSEMBLYAI_API_KEY`, and `NODE_ENV=production`. Optional: `GEMINI_MODEL`,
+   `ALLOWED_ORIGINS`.
+2. In MongoDB Atlas → Network Access, allow Vercel to connect (Vercel uses
+   dynamic IPs, so this usually means 0.0.0.0/0 with a strong database password).
+3. If the API's production domain is not `jansunwai-api.vercel.app`, replace
+   that domain in `client/vercel.json` and `admin/vercel.json`.
+4. Create the two frontend projects. Keep "Include files outside the root
+   directory" enabled: the Vite configs import `../local-proxy.mjs`.
+5. Create the first staff account by running `create-staff` with the
+   production `MONGO_URI`.
 
-### AI document analysis and category prediction — Not working
-The admin PDF analyzer calls a service on port 8001 that is absent from this
-repository. The separate category service expects a missing model JSON file.
-**Improve:** choose one maintained Python service, include its model artifacts,
-and document its API and startup steps.
-
-## Features to add
-
-- Staff roles and department-based assignment
-- Status history and accountability timeline
-- Citizen email and SMS notifications
-- Appeals and grievance reopening
-- Secure document preview and retention rules
-- Multilingual forms and accessible translations
-- Search, filters, and service-level deadlines
-- Real analytics and exportable reports
+Because the frontends reach the API through rewrites, cookies are first-party
+on each frontend's own domain. Uploads and analyzer PDFs stay under Vercel's
+4.5 MB request limit.

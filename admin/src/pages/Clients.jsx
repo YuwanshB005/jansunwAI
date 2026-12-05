@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import SummaryCards from "../components/SummaryCards";
-import FilterTabs from "../components/FilterTabs";
 import ClientTable from "../components/ClientTable";
 
 const Clients = () => {
@@ -30,7 +29,7 @@ const Clients = () => {
   return (
     <div>
       <SummaryCards grievances={grievances} />
-      <ClientTable grievances={grievances} /> {/* ✅ Pass grievances as a prop */}
+      <ClientTable grievances={grievances} />
     </div>
   );
 };

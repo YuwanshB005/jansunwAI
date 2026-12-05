@@ -1,42 +1,65 @@
-import React from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 
-const ProfilePage = ({ setActivePage, showToast }) => {
-  const navigate = useNavigate(); // ✅ Move useNavigate outside the function
+const INPUT_CLASS = `mt-1 block w-full p-3 border border-gray-300 rounded-md shadow-sm
+  focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200`;
+const GENDERS = ["Male", "Female", "Transgender"];
+const EMPTY = { name: "", gender: "", state: "", district: "", pincode: "", address: "", mobile: "" };
+
+const ProfilePage = ({ setActivePage }) => {
+  const [form, setForm] = useState(EMPTY);
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  // Start from the saved profile so a save never blanks anything.
+  useEffect(() => {
+    let active = true;
+    fetch("/api/local/user/username", { credentials: "include" })
+      .then((response) => (response.ok ? response.json() : Promise.reject(response)))
+      .then((user) => {
+        if (!active) return;
+        setForm({
+          name: user.name || "",
+          gender: user.gender || "",
+          state: user.state || "",
+          district: user.city || "",
+          pincode: user.pincode ? String(user.pincode) : "",
+          address: user.address || "",
+          mobile: user.phone ? String(user.phone) : "",
+        });
+      })
+      .catch(() => { if (active) setError("Could not load your profile. Please log in again."); });
+    return () => { active = false; };
+  }, []);
+
+  const update = (field) => (event) => setForm((previous) => ({ ...previous, [field]: event.target.value }));
 
   async function handleSaveProfile(event) {
-    event.preventDefault(); // Prevents form submission from refreshing the page
-    console.log("Saving profile...");
-
-    const name = document.getElementById("name").value;
-    const gender = document.getElementById("gender").value;
-    const state = document.getElementById("state").value;
-    const district = document.getElementById("district").value;
-    const pincode = document.getElementById("pincode").value;
-    const address = document.getElementById("address").value;
-    const mobile = document.getElementById("mobile").value;
-
-    const response = await fetch("/api/local/user/profileUpdate", {
+    event.preventDefault();
+    setError(null);
+    setSaving(true);
+    try {
+      const response = await fetch("/api/local/user/profileUpdate", {
         method: "PUT",
         credentials: "include",
-        headers: {
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-            name, gender, state, district, pincode, address, mobile
-        }),
-    });
-
-    if (response.status === 200) {
-        localStorage.setItem("showProfileUpdateToast", "true");
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      if (response.status === 200) {
+        toast.success("Profile updated", { position: "top-center", autoClose: 3000 });
         setActivePage("home");
-        console.log("Profile updated successfullyyy");
-        // navigate("/homepage"); // ✅ Works correctly now
-    } else {
-        console.error("Failed to update profile");
+      } else {
+        const result = await response.json().catch(() => ({}));
+        setError(result.message || "Could not update your profile.");
+      }
+    } catch {
+      setError("Could not reach the server. Please try again.");
+    } finally {
+      setSaving(false);
     }
   }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-50 to-blue-100 flex items-center justify-center p-6">
       <motion.div
@@ -54,80 +77,67 @@ const ProfilePage = ({ setActivePage, showToast }) => {
           Profile Information
         </motion.h2>
 
-        <form className="space-y-6">
-          {/* Username & Name */}
+        {error && <p role="alert" className="text-red-600 text-sm text-center mb-4">{error}</p>}
+
+        <form className="space-y-6" onSubmit={handleSaveProfile}>
+          {/* Name */}
           <div className="grid grid-cols-1 md:grid-cols-1 gap-6">
-            <motion.div whileFocus={{ scale: 1.05 }}>
-              <label className="block text-sm font-semibold text-gray-700" >Name *</label>
-              <input
-                type="text"
-                id="name" name="name"
-                className="mt-1 block w-full p-3 border border-gray-300 rounded-md shadow-sm
-                           focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-                required
-              />
-            </motion.div>
+            <div>
+              <label htmlFor="name" className="block text-sm font-semibold text-gray-700">Name *</label>
+              <input type="text" id="name" name="name" value={form.name} onChange={update("name")}
+                className={INPUT_CLASS} required />
+            </div>
           </div>
 
           {/* Gender, State, District */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {["Gender", "State", "District"].map((field, index) => (
-              <motion.div key={index} whileFocus={{ scale: 1.05 }}>
-                <label className="block text-sm font-semibold text-gray-700">{field} *</label>
-                <input
-                  type={field === "Gender" ? "select" : "text"}
-                  id = {field.toLowerCase()}
-                  name = {field.toLowerCase()}
-                  className="mt-1 block w-full p-3 border border-gray-300 rounded-md shadow-sm
-                             focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-                  required
-                />
-              </motion.div>
-            ))}
+            <div>
+              <label htmlFor="gender" className="block text-sm font-semibold text-gray-700">Gender *</label>
+              <select id="gender" name="gender" value={form.gender} onChange={update("gender")} className={INPUT_CLASS} required>
+                <option value="" disabled>Select</option>
+                {GENDERS.map((gender) => <option key={gender} value={gender}>{gender}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="state" className="block text-sm font-semibold text-gray-700">State *</label>
+              <input type="text" id="state" name="state" value={form.state} onChange={update("state")}
+                className={INPUT_CLASS} required />
+            </div>
+            <div>
+              <label htmlFor="district" className="block text-sm font-semibold text-gray-700">District *</label>
+              <input type="text" id="district" name="district" value={form.district} onChange={update("district")}
+                className={INPUT_CLASS} required />
+            </div>
           </div>
 
           {/* Pincode & Address */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <motion.div whileFocus={{ scale: 1.05 }}>
-              <label className="block text-sm font-semibold text-gray-700">Pincode</label>
-              <input
-                type="text"
-                id="pincode" name="pincode"
-                className="mt-1 block w-full p-3 border border-gray-300 rounded-md shadow-sm
-                           focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-              />
-            </motion.div>
-            <motion.div whileFocus={{ scale: 1.05 }}>
-              <label className="block text-sm font-semibold text-gray-700">Address *</label>
-              <input
-                type="text"
-                id="address" name="address"
-                className="mt-1 block w-full p-3 border border-gray-300 rounded-md shadow-sm
-                           focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-                required
-              />
-            </motion.div>
+            <div>
+              <label htmlFor="pincode" className="block text-sm font-semibold text-gray-700">Pincode</label>
+              <input type="text" id="pincode" name="pincode" value={form.pincode} onChange={update("pincode")}
+                inputMode="numeric" pattern="[0-9]{6}" maxLength={6} title="6-digit pincode" className={INPUT_CLASS} />
+            </div>
+            <div>
+              <label htmlFor="address" className="block text-sm font-semibold text-gray-700">Address *</label>
+              <input type="text" id="address" name="address" value={form.address} onChange={update("address")}
+                className={INPUT_CLASS} required />
+            </div>
           </div>
 
-          {/* Phone & Mobile Number */}
+          {/* Mobile Number */}
           <div className="grid grid-cols-1 md:grid-cols-1 gap-6">
-            {["Mobile Number *"].map((field, index) => (
-              <motion.div key={index} whileFocus={{ scale: 1.05 }}>
-                <label className="block text-sm font-semibold text-gray-700">{field}</label>
-                <input
-                  type="tel"
-                  id="mobile" name="mobile"
-                  className="mt-1 block w-full p-3 border border-gray-300 rounded-md shadow-sm
-                             focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-                  required={field.includes("*")}
-                />
-              </motion.div>
-            ))}
+            <div>
+              <label htmlFor="mobile" className="block text-sm font-semibold text-gray-700">Mobile Number *</label>
+              <input type="tel" id="mobile" name="mobile" value={form.mobile} onChange={update("mobile")}
+                pattern="\+?[0-9]{7,15}" title="Mobile number, digits only" className={INPUT_CLASS} required />
+            </div>
           </div>
+
           {/* Submit Button */}
-          <div className="flex justify-center mt-8" onClick={handleSaveProfile}>
+          <div className="flex justify-center mt-8">
             <motion.button
               type="submit"
+              disabled={saving}
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               className="px-6 py-3 font-medium rounded-lg

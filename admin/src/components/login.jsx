@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 const Login = () => {
@@ -112,18 +112,6 @@ const Login = () => {
           </button>
         </form>
 
-        {/* Terms and Policy */}
-        <p className="text-gray-500 text-sm text-center mt-4">
-          By logging in, you agree to our{" "}
-          <a href="#" className="text-blue-600 hover:underline">
-            Terms of Service
-          </a>{" "}
-          and{" "}
-          <a href="#" className="text-blue-600 hover:underline">
-            Privacy Policy
-          </a>
-          .
-        </p>
       </div>
     </div>
   );

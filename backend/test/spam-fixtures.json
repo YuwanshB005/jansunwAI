@@ -1,0 +1,302 @@
+[
+ {
+  "text": "The water supply in my ward has been cut for 5 days, please fix the pipeline.",
+  "spam": false,
+  "spamProbability": 0.4131107097472662
+ },
+ {
+  "text": "My speed post article was not delivered for two weeks.",
+  "spam": false,
+  "spamProbability": 0.033504371575150266
+ },
+ {
+  "text": "Pension has not been credited to my bank account since March.",
+  "spam": true,
+  "spamProbability": 0.8211772083064446
+ },
+ {
+  "text": "The ATM swallowed my debit card and the branch is not responding.",
+  "spam": false,
+  "spamProbability": 0.16323793009404308
+ },
+ {
+  "text": "Income tax refund for assessment year 2025-26 is still pending.",
+  "spam": true,
+  "spamProbability": 0.6927230180678234
+ },
+ {
+  "text": "PAN card correction request submitted three months ago, no update.",
+  "spam": false,
+  "spamProbability": 0.17431812377261985
+ },
+ {
+  "text": "Mobile network coverage is very poor in our village.",
+  "spam": true,
+  "spamProbability": 0.5486757648958474
+ },
+ {
+  "text": "Broadband connection has been down since last Monday.",
+  "spam": true,
+  "spamProbability": 0.7207716106011044
+ },
+ {
+  "text": "My EPF withdrawal claim was rejected without any reason.",
+  "spam": true,
+  "spamProbability": 0.6406339119319953
+ },
+ {
+  "text": "Employer has not paid wages for the last two months.",
+  "spam": true,
+  "spamProbability": 0.533729738390086
+ },
+ {
+  "text": "The government hospital has no doctors available at night.",
+  "spam": true,
+  "spamProbability": 0.5023524703064282
+ },
+ {
+  "text": "Medicines are out of stock at the primary health centre.",
+  "spam": true,
+  "spamProbability": 0.9832106528619287
+ },
+ {
+  "text": "Street lights on our road have not worked for a month.",
+  "spam": true,
+  "spamProbability": 0.5559401078714576
+ },
+ {
+  "text": "Garbage is not collected regularly in sector 12.",
+  "spam": true,
+  "spamProbability": 0.9032044999520926
+ },
+ {
+  "text": "PMAY housing subsidy has not been released after approval.",
+  "spam": true,
+  "spamProbability": 0.6588425203101433
+ },
+ {
+  "text": "The recruitment exam result has been delayed by six months.",
+  "spam": true,
+  "spamProbability": 0.6676235115998066
+ },
+ {
+  "text": "Money order sent to my mother never reached her.",
+  "spam": true,
+  "spamProbability": 0.8473513064953861
+ },
+ {
+  "text": "Sewage is overflowing near the school gate.",
+  "spam": false,
+  "spamProbability": 0.3136379327001258
+ },
+ {
+  "text": "Officials at the counter are rude and demand bribes.",
+  "spam": false,
+  "spamProbability": 0.11553933314794132
+ },
+ {
+  "text": "Ration card application pending for one year.",
+  "spam": false,
+  "spamProbability": 0.26710813214286766
+ },
+ {
+  "text": "buy cheap watches click here win free money lottery",
+  "spam": true,
+  "spamProbability": 0.8500766202555541
+ },
+ {
+  "text": "Congratulations! You have won a free iPhone, click the link to claim now",
+  "spam": true,
+  "spamProbability": 0.8301519562406189
+ },
+ {
+  "text": "Earn 5000 rupees daily from home, limited offer, call now",
+  "spam": true,
+  "spamProbability": 0.9412973980975097
+ },
+ {
+  "text": "FREE FREE FREE limited time offer winner winner",
+  "spam": true,
+  "spamProbability": 0.9017037475064887
+ },
+ {
+  "text": "asdf asdf qwerty",
+  "spam": true,
+  "spamProbability": 0.6588425203101433
+ },
+ {
+  "text": "hello",
+  "spam": false,
+  "spamProbability": 0.3028671309453712
+ },
+ {
+  "text": "test test test",
+  "spam": false,
+  "spamProbability": 0.2591647658861814
+ },
+ {
+  "text": "Win cash prizes now!!! Visit our website for exclusive deals",
+  "spam": true,
+  "spamProbability": 0.969094120511465
+ },
+ {
+  "text": "URGENT: your account will be blocked, send OTP immediately",
+  "spam": true,
+  "spamProbability": 0.5948124422590929
+ },
+ {
+  "text": "Get loan approved instantly without documents, apply today",
+  "spam": true,
+  "spamProbability": 0.9687668988176874
+ },
+ {
+  "text": "click here click here click here",
+  "spam": true,
+  "spamProbability": 0.8338495441899904
+ },
+ {
+  "text": "lottery jackpot prize claim",
+  "spam": true,
+  "spamProbability": 0.9456577593931147
+ },
+ {
+  "text": "cheap viagra pills online pharmacy",
+  "spam": true,
+  "spamProbability": 0.8966184176033175
+ },
+ {
+  "text": "follow me on instagram for giveaways",
+  "spam": true,
+  "spamProbability": 0.5602328257701675
+ },
+ {
+  "text": "This is spam",
+  "spam": false,
+  "spamProbability": 0.15039277839551365
+ },
+ {
+  "text": "मेरे क्षेत्र में पिछले पांच दिनों से पानी की आपूर्ति बंद है।",
+  "spam": true,
+  "spamProbability": 0.6588425203101433
+ },
+ {
+  "text": "डाकघर ने मेरा पार्सल नहीं पहुंचाया।",
+  "spam": true,
+  "spamProbability": 0.6588425203101433
+ },
+ {
+  "text": "मेरी पेंशन तीन महीने से नहीं आई है।",
+  "spam": true,
+  "spamProbability": 0.6588425203101433
+ },
+ {
+  "text": "बिजली का बिल गलत आया है, कृपया सुधारें।",
+  "spam": true,
+  "spamProbability": 0.6588425203101433
+ },
+ {
+  "text": "अस्पताल में डॉक्टर उपलब्ध नहीं हैं।",
+  "spam": true,
+  "spamProbability": 0.6588425203101433
+ },
+ {
+  "text": "Mera ration card abhi tak nahi bana hai",
+  "spam": false,
+  "spamProbability": 0.21618393055015023
+ },
+ {
+  "text": "Sadak par bahut gaddhe hain, kripya marammat karein",
+  "spam": true,
+  "spamProbability": 0.6588425203101433
+ },
+ {
+  "text": "Please help, my scholarship amount has not been received.",
+  "spam": true,
+  "spamProbability": 0.5887763163606969
+ },
+ {
+  "text": "Bank charged me twice for the same transaction.",
+  "spam": true,
+  "spamProbability": 0.6724838918804574
+ },
+ {
+  "text": "Passport verification is pending at the police station for 2 months.",
+  "spam": false,
+  "spamProbability": 0.1449494655047915
+ },
+ {
+  "text": "The post office savings account interest was not credited.",
+  "spam": false,
+  "spamProbability": 0.3948194570910017
+ },
+ {
+  "text": "My telephone bill shows calls I never made.",
+  "spam": false,
+  "spamProbability": 0.4433248419399513
+ },
+ {
+  "text": "Number porting request is stuck for 10 days.",
+  "spam": false,
+  "spamProbability": 0.439187166222213
+ },
+ {
+  "text": "Tax notice received for income I never earned.",
+  "spam": false,
+  "spamProbability": 0.31434804441226605
+ },
+ {
+  "text": "Training programme certificate not issued after completion.",
+  "spam": true,
+  "spamProbability": 0.6588425203101433
+ },
+ {
+  "text": "Ambulance did not arrive after calling 108.",
+  "spam": true,
+  "spamProbability": 0.6588425203101433
+ },
+ {
+  "text": "Drainage work left incomplete and the road is dug up.",
+  "spam": true,
+  "spamProbability": 0.5119305063127969
+ },
+ {
+  "text": "Contractor is using poor quality material in the building.",
+  "spam": true,
+  "spamProbability": 0.7488608975664282
+ },
+ {
+  "text": "",
+  "spam": true,
+  "spamProbability": 0.6588425203101433
+ },
+ {
+  "text": "a",
+  "spam": true,
+  "spamProbability": 0.6588425203101433
+ },
+ {
+  "text": "123 456",
+  "spam": true,
+  "spamProbability": 0.817454412525868
+ },
+ {
+  "text": "WATER WATER WATER",
+  "spam": true,
+  "spamProbability": 0.7899930736114984
+ },
+ {
+  "text": "dear sir madam kindly do the needful",
+  "spam": false,
+  "spamProbability": 0.21405227017838518
+ },
+ {
+  "text": "Visit www.example.com for free gifts and offers",
+  "spam": true,
+  "spamProbability": 0.5441970267458011
+ },
+ {
+  "text": "Respected officer, I request action on my long pending complaint.",
+  "spam": false,
+  "spamProbability": 0.42834333776422323
+ }
+]

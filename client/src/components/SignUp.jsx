@@ -66,21 +66,25 @@ const SignupForm = () => {
   const navigate = useNavigate();
   const [status, setStatus] = useState(null);
 
-  async function handleSignup() {
-    console.log(formData);
-    const response = await fetch("/api/local/user/signup", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(formData),
-    });
-    if (response.status === 200) {
-      const data = await response.json();
-      console.log(data);
-      navigate("/login");
-    } else if (response.status === 400) {
-      setStatus("User already exists");
+  async function handleSignup(e) {
+    e.preventDefault();
+    setStatus(null);
+    try {
+      const response = await fetch("/api/local/user/signup", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(formData),
+      });
+      if (response.status === 200) {
+        navigate("/login");
+        return;
+      }
+      const result = await response.json().catch(() => ({}));
+      setStatus(result.message || "Sign-up failed. Please try again.");
+    } catch {
+      setStatus("Could not reach the server. Please try again.");
     }
   }
 
@@ -95,7 +99,7 @@ const SignupForm = () => {
           Fill in your details to create an account.
         </p>
 
-        <form className="mt-6" onSubmit={(e) => e.preventDefault()}>
+        <form className="mt-6" onSubmit={handleSignup}>
   <div className="grid grid-cols-2 gap-6">
     <div>
       <label className="text-sm font-semibold text-gray-600">Full Name *</label>
@@ -225,10 +229,10 @@ const SignupForm = () => {
   <button 
     type="submit" 
     className="w-full bg-gradient-to-r from-[#ffb703] to-[#fb8500] text-white py-3 rounded-full font-semibold shadow-md mt-6 hover:shadow-lg transition-all duration-300" 
-    onClick={handleSignup}
   >
     Register ➜
   </button>
+  {status && <p role="alert" className="text-red-600 text-sm mt-4 text-center">{status}</p>}
 </form>
 
       </div>

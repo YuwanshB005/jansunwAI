@@ -1,7 +1,9 @@
 const crypto = require("node:crypto");
 const mongoose = require("mongoose");
 
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+// Vercel rejects request bodies over 4.5 MB, so uploads stay under that.
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+const UNATTACHED_TTL_MS = 24 * 60 * 60 * 1000;
 
 function uploadsBucket() {
     if (mongoose.connection.readyState !== 1) return null;
@@ -31,4 +33,22 @@ async function findStoredFile(filename) {
     return file || null;
 }
 
-module.exports = { MAX_UPLOAD_BYTES, uploadsBucket, isPdf, safeFileName, storedFileName, findStoredFile };
+function markAttached(filename) {
+    return mongoose.connection.db.collection("uploads.files")
+        .updateOne({ filename }, { $set: { "metadata.attached": true } });
+}
+
+// Uploads never attached to a grievance (for example an abandoned form) are
+// deleted after a day. Runs on each new upload; no scheduler needed.
+async function deleteStaleUploads(limit = 20) {
+    const bucket = uploadsBucket();
+    if (!bucket) return 0;
+    const cutoff = new Date(Date.now() - UNATTACHED_TTL_MS);
+    const stale = await bucket.find({ "metadata.attached": false, uploadDate: { $lt: cutoff } }).limit(limit).toArray();
+    for (const file of stale) await bucket.delete(file._id);
+    return stale.length;
+}
+
+module.exports = {
+    MAX_UPLOAD_BYTES, uploadsBucket, isPdf, safeFileName, storedFileName, findStoredFile, markAttached, deleteStaleUploads,
+};

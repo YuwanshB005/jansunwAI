@@ -2,16 +2,18 @@ const express = require("express");
 const mongoose = require("mongoose");
 const Grievance = require("../models/grievance");
 const { checkLogin, checkStaff } = require("../middlewares/auth");
-const { DEPARTMENT_NAMES } = require("../departments");
-const { findStoredFile } = require("../utils/files");
-const { checkSpam } = require("../utils/spam");
+const { CATEGORIES_BY_NAME } = require("../departments");
+const { findStoredFile, markAttached } = require("../utils/files");
+const { assessSpam } = require("../utils/spam");
 const asyncHandler = require("../utils/async-handler");
 
-const { STATUSES } = Grievance;
+const { STATUSES, CLOSED_STATUSES } = Grievance;
 const router = express.Router();
 
 // What anyone holding a tracking code may see: no name, email or description.
 const PUBLIC_FIELDS = ["grievanceCode", "department", "category", "subcategory", "currentStatus", "createdAt", "updatedAt"];
+// Staff-only details hidden from the citizen's own view.
+const STAFF_ONLY_FIELDS = ["isSpam", "spamScore", "spamReasons"];
 
 function text(value) {
     return typeof value === "string" ? value.trim() : "";
@@ -21,9 +23,11 @@ function codeParam(req) {
     return text(req.params.grievanceCode).toUpperCase();
 }
 
-function canSeeEverything(req, grievance) {
-    return (req.staff && grievance.department === req.staff.departmentName)
-        || (req.user && grievance.complainantEmail === req.user.user.email);
+function citizenView(grievance) {
+    const plain = grievance.toObject ? grievance.toObject() : { ...grievance };
+    for (const field of STAFF_ONLY_FIELDS) delete plain[field];
+    plain.statusHistory = (plain.statusHistory || []).map(({ status, at }) => ({ status, at }));
+    return plain;
 }
 
 // Create Grievance
@@ -31,56 +35,113 @@ router.post("/", checkLogin, asyncHandler(async (req, res) => {
     const body = req.body || {};
     const department = text(body.department);
     const description = text(body.description);
-    if (!DEPARTMENT_NAMES.includes(department)) {
+    const category = text(body.category) || undefined;
+    const subcategory = text(body.subcategory) || undefined;
+    const categories = CATEGORIES_BY_NAME[department];
+    if (!categories) {
         return res.status(400).json({ error: "Choose a department from the list." });
     }
     if (!description || description.length > 5000) {
         return res.status(400).json({ error: "Enter a description of up to 5,000 characters.", fields: ["description"] });
     }
+    if ((category && !categories[category]) || (subcategory && !categories[category]?.includes(subcategory))) {
+        return res.status(400).json({ error: "Choose a category and subcategory from the list.", fields: ["category"] });
+    }
 
     const fileName = text(body.fileName) || undefined;
     if (fileName) {
         const file = await findStoredFile(fileName);
-        if (!file || file.metadata?.uploadedBy !== req.user.user.email) {
+        if (!file || file.metadata?.uploadedBy !== req.user.user.email || file.metadata?.attached) {
             return res.status(400).json({ error: "Upload the document again before submitting." });
         }
-        if (await Grievance.exists({ fileName })) {
-            return res.status(400).json({ error: "That document is already attached to another grievance." });
-        }
     }
 
-    const spam = await checkSpam(description);
-    if (spam === null) {
-        return res.status(503).json({ error: "The spam check is unavailable. Please try again shortly." });
-    }
-    if (spam) {
-        return res.status(422).json({ error: "Spam detected! Cannot submit grievance." });
-    }
-
+    // Possible spam is flagged for staff review, never rejected: the model
+    // misclassifies many genuine complaints.
+    const spam = assessSpam(description);
     const grievance = new Grievance({
         complainantName: req.user.user.name,
         complainantEmail: req.user.user.email,
         department,
-        category: text(body.category) || undefined,
-        subcategory: text(body.subcategory) || undefined,
+        category,
+        subcategory,
         remarks: text(body.remarks) || undefined,
         description,
         fileName,
+        isSpam: spam.spam,
+        spamScore: Math.round(spam.probability * 1000) / 1000,
+        spamReasons: spam.reasons,
+        statusHistory: [{ status: "Complaint Filed", byName: req.user.user.name }],
     });
+    let saved;
     try {
-        res.status(201).json(await grievance.save());
+        saved = await grievance.save();
     } catch (error) {
         if (error instanceof mongoose.Error.ValidationError) {
             return res.status(400).json({ error: "Check the grievance details.", fields: Object.keys(error.errors) });
         }
         throw error;
     }
+    if (fileName) await markAttached(fileName);
+    res.status(201).json(citizenView(saved));
 }));
 
 // Fetch the logged-in citizen's grievances
 router.get("/", checkLogin, asyncHandler(async (req, res) => {
     const grievances = await Grievance.find({ complainantEmail: req.user.user.email }).sort({ createdAt: -1 });
-    res.json(grievances);
+    res.json(grievances.map(citizenView));
+}));
+
+// Insights for the logged-in staff member's department (admin app)
+router.get("/stats", checkStaff, asyncHandler(async (req, res) => {
+    const grievances = await Grievance.find({ department: req.staff.departmentName })
+        .select("currentStatus category isSpam createdAt statusHistory").lean();
+
+    const count = (items, key) => items.reduce((totals, item) => {
+        const name = key(item);
+        totals[name] = (totals[name] || 0) + 1;
+        return totals;
+    }, {});
+
+    const now = new Date();
+    const months = Array.from({ length: 8 }, (_, index) => {
+        const date = new Date(now.getFullYear(), now.getMonth() - 7 + index, 1);
+        return { key: `${date.getFullYear()}-${date.getMonth()}`, name: date.toLocaleString("en-IN", { month: "short" }), value: 0 };
+    });
+    for (const grievance of grievances) {
+        const created = new Date(grievance.createdAt);
+        const month = months.find((entry) => entry.key === `${created.getFullYear()}-${created.getMonth()}`);
+        if (month) month.value += 1;
+    }
+
+    const buckets = [
+        { name: "0–2 days", max: 2 }, { name: "3–7 days", max: 7 }, { name: "8–14 days", max: 14 },
+        { name: "15–30 days", max: 30 }, { name: "31+ days", max: Infinity },
+    ].map((bucket) => ({ ...bucket, value: 0 }));
+    const resolutionDays = [];
+    for (const grievance of grievances) {
+        if (!["Resolution Provided", "Resolved"].includes(grievance.currentStatus)) continue;
+        const resolved = (grievance.statusHistory || []).find((entry) => ["Resolution Provided", "Resolved"].includes(entry.status));
+        if (!resolved) continue;
+        const days = Math.max(0, (new Date(resolved.at) - new Date(grievance.createdAt)) / 86400000);
+        resolutionDays.push(days);
+        buckets.find((bucket) => days <= bucket.max).value += 1;
+    }
+
+    const byStatus = count(grievances, (g) => g.currentStatus);
+    res.json({
+        total: grievances.length,
+        pending: grievances.filter((g) => !CLOSED_STATUSES.includes(g.currentStatus)).length,
+        closed: grievances.filter((g) => CLOSED_STATUSES.includes(g.currentStatus)).length,
+        spamFlagged: grievances.filter((g) => g.isSpam).length,
+        byStatus: STATUSES.filter((status) => byStatus[status]).map((status) => ({ name: status, value: byStatus[status] })),
+        byCategory: Object.entries(count(grievances, (g) => g.category || "Uncategorised"))
+            .map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value),
+        monthly: months.map(({ name, value }) => ({ name, value })),
+        resolutionTime: buckets.map(({ name, value }) => ({ name, value })),
+        averageResolutionDays: resolutionDays.length
+            ? Math.round((resolutionDays.reduce((a, b) => a + b, 0) / resolutionDays.length) * 10) / 10 : null,
+    });
 }));
 
 // Track a grievance by code. The complainant and staff of its department see
@@ -88,25 +149,32 @@ router.get("/", checkLogin, asyncHandler(async (req, res) => {
 router.get("/grievanceCode/:grievanceCode", asyncHandler(async (req, res) => {
     const grievance = await Grievance.findOne({ grievanceCode: codeParam(req) });
     if (!grievance) return res.status(404).json({ message: "Grievance not found" });
-    if (canSeeEverything(req, grievance)) return res.json(grievance);
+    if (req.staff && grievance.department === req.staff.departmentName) return res.json(grievance);
+    if (req.user && grievance.complainantEmail === req.user.user.email) return res.json(citizenView(grievance));
     res.json(Object.fromEntries(PUBLIC_FIELDS.map((field) => [field, grievance[field]])));
 }));
 
-// Update Grievance Status (staff of the grievance's department)
+// Update status and/or the AI-assistance flag (staff of the grievance's department)
 router.put("/grievanceCode/:grievanceCode", checkStaff, asyncHandler(async (req, res) => {
     const { currentStatus, aiResolved } = req.body || {};
-    if (!STATUSES.includes(currentStatus)) {
+    if (currentStatus === undefined && aiResolved === undefined) {
+        return res.status(400).json({ message: "Send currentStatus, aiResolved, or both." });
+    }
+    if (currentStatus !== undefined && !STATUSES.includes(currentStatus)) {
         return res.status(400).json({ message: `currentStatus must be one of: ${STATUSES.join(", ")}` });
     }
     if (aiResolved !== undefined && typeof aiResolved !== "boolean") {
         return res.status(400).json({ message: "aiResolved must be true or false" });
     }
-    const updateFields = { currentStatus };
+    const updateFields = {};
+    if (currentStatus !== undefined) updateFields.currentStatus = currentStatus;
     if (aiResolved !== undefined) updateFields.aiResolved = aiResolved;
+    const entry = { ...updateFields, status: currentStatus, byName: req.staffAccount.name, byEmail: req.staffAccount.email };
+    delete entry.currentStatus;
 
     const grievance = await Grievance.findOneAndUpdate(
         { grievanceCode: codeParam(req), department: req.staff.departmentName },
-        { $set: updateFields },
+        { $set: updateFields, $push: { statusHistory: entry } },
         { new: true, runValidators: true },
     );
     if (!grievance) return res.status(404).json({ message: "Grievance not found" });

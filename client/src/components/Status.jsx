@@ -89,13 +89,6 @@ export default function Status() {
             </div>
           </div>
         )}
-
-        {/* Terms & Privacy */}
-        <p className="text-sm text-gray-500 mt-4 text-center">
-          By using this service, you agree to our{" "}
-          <a href="#" className="text-blue-600 underline">Terms of Service</a> and{" "}
-          <a href="#" className="text-blue-600 underline">Privacy Policy</a>.
-        </p>
       </div>
     </div>
   );

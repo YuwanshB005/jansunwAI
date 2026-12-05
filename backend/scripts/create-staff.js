@@ -45,7 +45,7 @@ async function main() {
     const existing = await Staff.exists({ email });
     await Staff.findOneAndUpdate(
         { email },
-        { name: values.name.trim(), email, department, password: await bcrypt.hash(password, 10) },
+        { name: values.name.trim(), email, department, active: true, password: await bcrypt.hash(password, 10) },
         { upsert: true, runValidators: true, setDefaultsOnInsert: true },
     );
     console.log(`${existing ? "Updated" : "Created"} staff account ${email} (${department}).`);

@@ -1,9 +1,9 @@
-import React from "react";
 import { CheckCircle, Hourglass, List } from "lucide-react";
 
 const SummaryCards = ({ grievances }) => {
   const totalGrievances = grievances.length;
-  const pendingGrievances = grievances.filter((g) => (g.currentStatus !== "Resolution Provided" && g.currentStatus !== "Rejected")).length;
+  const closedStatuses = ["Resolution Provided", "Resolved", "Rejected"];
+  const pendingGrievances = grievances.filter((g) => !closedStatuses.includes(g.currentStatus)).length;
   const closedGrievances = totalGrievances - pendingGrievances;
 
   const cards = [
@@ -18,7 +18,7 @@ const SummaryCards = ({ grievances }) => {
       icon: <Hourglass size={36} className="text-yellow-500" />,
     },
     {
-      title: "Resolution Provided Grievances",
+      title: "Closed Grievances",
       value: closedGrievances,
       icon: <CheckCircle size={36} className="text-green-500" />,
     },

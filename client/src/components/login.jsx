@@ -1,32 +1,35 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ToastContainer, toast } from 'react-toastify';
+import { Link, useNavigate } from "react-router-dom";
+import { ToastContainer } from 'react-toastify';
 
 
 export default function LoginForm() {
-  const [securityCode, setSecurityCode] = useState("");
   const navigate = useNavigate();
   const [status, setStatus] = useState(null);
 
   async function handleLogin() {
     const email = document.getElementById("email").value;
     const password = document.getElementById("password").value;
-    const response = await fetch("/api/local/user/login", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ email, password }),
-      credentials: "include",
-    });
-    // The server sets the session in an HttpOnly cookie.
-    if (response.status === 200) {
-      localStorage.setItem("showLoginToast", "true");
-      navigate("/homepage");
-    } else if (response.status === 404) {
-      setStatus("User not found");
-    } else if (response.status === 401) {
-      setStatus("Invalid password");
+    setStatus(null);
+    try {
+      const response = await fetch("/api/local/user/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email, password }),
+        credentials: "include",
+      });
+      // The server sets the session in an HttpOnly cookie.
+      if (response.status === 200) {
+        localStorage.setItem("showLoginToast", "true");
+        navigate("/homepage");
+        return;
+      }
+      const result = await response.json().catch(() => ({}));
+      setStatus(result.message || "Login failed. Please try again.");
+    } catch {
+      setStatus("Could not reach the server. Please try again.");
     }
   }
 
@@ -43,7 +46,7 @@ export default function LoginForm() {
 
         {/* Username/Email/Mobile Input */}
         <div className="mt-6">
-          <label className="text-sm font-semibold text-gray-600">Email / Mobile No</label>
+          <label className="text-sm font-semibold text-gray-600">Email</label>
           <div className="flex items-center border rounded-lg p-2 mt-1 bg-gray-100 focus-within:ring-2 focus-within:ring-indigo-400">
             <input
               type="text"
@@ -83,12 +86,9 @@ export default function LoginForm() {
 
         {/* Links */}
         <div className="text-center mt-4 text-sm text-gray-600">
-          <a href="#" className="hover:text-indigo-700 transition">Forgot Password</a> | 
-          <a href="#" className="hover:text-indigo-700 ml-2 transition">Forgot Username</a>
-          <br />
-          <a href="/signup" className="hover:text-indigo-700 font-medium transition">
+          <Link to="/signup" className="hover:text-indigo-700 font-medium transition">
             Click here to Sign Up
-          </a>
+          </Link>
         </div>
       </div>
     </div>

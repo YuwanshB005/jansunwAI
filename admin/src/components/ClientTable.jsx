@@ -1,97 +1,58 @@
-import React, { useState, useEffect } from "react";
-import jsPDF from "jspdf";
-import "jspdf-autotable";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import FilterTabs from "./FilterTabs";
 
-const ClientTable = () => {
-    const navigate = useNavigate();
-    const [loadingGrievance, setLoadingGrievance] = useState(null);
-    const [grievances, setGrievances] = useState([]);
-    const [filteredGrievances, setFilteredGrievances] = useState([]);
+const ENTRIES_PER_PAGE = 5;
 
-    // Pagination States
+// The PDF libraries are large, so they load only when a report is downloaded.
+async function generatePDF(grievance) {
+    const [{ jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
+    const doc = new jsPDF();
+    doc.setFontSize(16);
+    doc.text("Grievance Report", 14, 20);
+    const rows = [
+        ["Grievance Code", grievance.grievanceCode],
+        ["Complainant Name", grievance.complainantName],
+        ["Complainant Email", grievance.complainantEmail],
+        ["Department", grievance.department],
+        ["Category", [grievance.category, grievance.subcategory].filter(Boolean).join(" > ") || "Not given"],
+        ["Description", grievance.description || "No description available"],
+        ["Date of Receipt", new Date(grievance.createdAt).toISOString().split("T")[0]],
+        ["AI Resolved", grievance.aiResolved ? "Yes" : "No"],
+        ["Current Status", grievance.currentStatus],
+    ];
+    autoTable(doc, { startY: 30, head: [["Field", "Value"]], body: rows });
+    doc.save(`Grievance_${grievance.grievanceCode}.pdf`);
+}
+
+const ClientTable = ({ grievances }) => {
+    const navigate = useNavigate();
+    const [filteredGrievances, setFilteredGrievances] = useState(grievances);
     const [currentPage, setCurrentPage] = useState(1);
-    const entriesPerPage = 5;
 
     useEffect(() => {
-        const fetchGrievances = async () => {
-            try {
-                const response = await fetch("/api/local/grievance/allGrievances", {
-                    method: "GET",
-                    headers: { "Content-Type": "application/json" },
-                    credentials: "include",
-                });
-                if (response.ok) {
-                    const data = await response.json();
-                    setGrievances(data);
-                    setFilteredGrievances(data);
-                } else {
-                    console.error("Error fetching grievances:", response.statusText);
-                }
-            } catch (error) {
-                console.error("Network error:", error);
-            }
-        };
-        fetchGrievances();
-    }, []);
+        setFilteredGrievances(grievances);
+    }, [grievances]);
 
-      const generatePDF = async (grievance) => {
-    
-        const doc = new jsPDF();
-        doc.setFontSize(16);
-        doc.text("Grievance Report", 14, 20);
-    
-        const tableColumn = ["Field", "Value"];
-        const tableRows = [
-          ["Grievance Code", grievance.grievanceCode],
-          ["Complainant Name", grievance.complainantName],
-          ["Description", grievance.description || "No description available"],
-          ["Date of Receipt", new Date(grievance.createdAt).toISOString().split("T")[0]],
-          ["Complainant Email", grievance.complainantEmail],
-          ["AI Resolved", grievance.aiResolved ? "Yes" : "No"],
-          ["Current Status", grievance.currentStatus],
-        ];
-        doc.autoTable({ startY: 30, head: [tableColumn], body: tableRows });
-        doc.save(`Grievance_${grievance.grievanceCode}.pdf`);
-      };
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [filteredGrievances]);
 
-    // Handle AI Resolved Toggle
-    const toggleAIResolved = (index, event) => {
-        event.stopPropagation(); // Prevent row click
-        const updatedGrievances = [...filteredGrievances];
-        updatedGrievances[index].aiResolved = !updatedGrievances[index].aiResolved;
-        setFilteredGrievances(updatedGrievances);
-    };
-
-    // Pagination Logic
-    const indexOfLastItem = currentPage * entriesPerPage;
-    const indexOfFirstItem = indexOfLastItem - entriesPerPage;
-    const currentGrievances = filteredGrievances.slice(indexOfFirstItem, indexOfLastItem);
-
-    const nextPage = () => {
-        if (currentPage < Math.ceil(filteredGrievances.length / entriesPerPage)) {
-            setCurrentPage((prev) => prev + 1);
-        }
-    };
-
-    const prevPage = () => {
-        if (currentPage > 1) {
-            setCurrentPage((prev) => prev - 1);
-        }
-    };
+    const pageCount = Math.max(1, Math.ceil(filteredGrievances.length / ENTRIES_PER_PAGE));
+    const indexOfFirstItem = (currentPage - 1) * ENTRIES_PER_PAGE;
+    const currentGrievances = filteredGrievances.slice(indexOfFirstItem, indexOfFirstItem + ENTRIES_PER_PAGE);
 
     return (
         <div className="container mx-auto px-4">
             <FilterTabs grievances={grievances} setFilteredGrievances={setFilteredGrievances} />
-            
+
             <div className="overflow-x-auto bg-white shadow-lg rounded-lg">
                 <table className="min-w-full border-collapse rounded-lg">
                     <thead className="bg-gray-800 text-white sticky top-0">
                         <tr>
                             {["Grievance Code", "Complainant", "Description", "Date of Receipt", "Email", "AI Resolved", "Status", "Download"]
-                                .map((header, index) => (
-                                    <th key={index} className="py-3 px-4 text-left font-medium">{header}</th>
+                                .map((header) => (
+                                    <th key={header} className="py-3 px-4 text-left font-medium">{header}</th>
                                 ))}
                         </tr>
                     </thead>
@@ -99,8 +60,8 @@ const ClientTable = () => {
                         {currentGrievances.length > 0 ? (
                             currentGrievances.map((client, index) => (
                                 <tr
-                                    key={index}
-                                    className={`border-b hover:bg-gray-100 transition duration-200 ${
+                                    key={client.grievanceCode}
+                                    className={`border-b hover:bg-gray-100 transition duration-200 cursor-pointer ${
                                         index % 2 === 0 ? "bg-gray-50" : "bg-white"
                                     }`} // Striped Rows
                                     onClick={() => navigate(`/grievance/${client.grievanceCode}`)}
@@ -113,13 +74,20 @@ const ClientTable = () => {
                                     <td className="py-3 px-4 text-center">
                                         <input
                                             type="checkbox"
-                                            checked={client.aiResolved} // ✅ Checkbox is controlled by `aiResolved`
-                                            readOnly // ✅ Prevents manual changes
-                                            className="w-5 h-5 cursor-default" // ✅ Removes pointer cursor
+                                            checked={Boolean(client.aiResolved)}
+                                            readOnly
+                                            aria-label="AI assistance used"
+                                            className="w-5 h-5 cursor-default"
                                         />
                                     </td>
-
-                                    <td className="py-3 px-4">{client.currentStatus}</td>
+                                    <td className="py-3 px-4">
+                                        {client.currentStatus}
+                                        {client.isSpam && (
+                                            <span className="ml-2 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">
+                                                Possible spam
+                                            </span>
+                                        )}
+                                    </td>
                                     <td className="py-3 px-4">
                                         <button
                                             className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded flex items-center justify-center transition duration-200"
@@ -127,9 +95,8 @@ const ClientTable = () => {
                                                 e.stopPropagation();
                                                 generatePDF(client);
                                             }}
-                                            disabled={loadingGrievance === client.grievanceCode}
                                         >
-                                            {loadingGrievance === client.grievanceCode ? "Downloading..." : "Download"}
+                                            Download
                                         </button>
                                     </td>
                                 </tr>
@@ -146,7 +113,7 @@ const ClientTable = () => {
             {/* Pagination Controls */}
             <div className="mt-5 flex justify-between items-center">
                 <button
-                    onClick={prevPage}
+                    onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
                     disabled={currentPage === 1}
                     className={`px-4 py-2 rounded-md font-semibold transition-colors ${
                         currentPage === 1
@@ -157,13 +124,13 @@ const ClientTable = () => {
                     Prev
                 </button>
                 <p className="text-gray-700">
-                    Page {currentPage} of {Math.max(1, Math.ceil(filteredGrievances.length / entriesPerPage))}
+                    Page {currentPage} of {pageCount}
                 </p>
                 <button
-                    onClick={nextPage}
-                    disabled={currentPage === Math.ceil(filteredGrievances.length / entriesPerPage)}
+                    onClick={() => setCurrentPage((page) => Math.min(pageCount, page + 1))}
+                    disabled={currentPage === pageCount}
                     className={`px-4 py-2 rounded-md font-semibold transition-colors ${
-                        currentPage === Math.ceil(filteredGrievances.length / entriesPerPage)
+                        currentPage === pageCount
                             ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                             : "bg-blue-500 hover:bg-blue-600 text-white"
                     }`}

@@ -1,9 +1,18 @@
 import { useState, useEffect } from "react";
-import { User, Mail, Globe, Calendar, MapPin, Landmark, Edit3 } from "lucide-react"; // Icons for cards
+import { User, Mail, Phone, Users, MapPin, Landmark, Edit3, Home } from "lucide-react"; // Icons for cards
 
 const AccountDetails = () => {
   const [user, setUser] = useState(null);
   const [activeTab, setActiveTab] = useState("personal");
+  const [grievances, setGrievances] = useState(null);
+
+  useEffect(() => {
+    if (activeTab !== "status" || grievances) return;
+    fetch("/api/local/grievance", { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : []))
+      .then(setGrievances)
+      .catch(() => setGrievances([]));
+  }, [activeTab, grievances]);
 
   useEffect(() => {
     fetch("/api/local/user/username", { credentials: "include" })
@@ -26,18 +35,17 @@ const AccountDetails = () => {
 
   const personalInfo = [
     { label: "Name", value: user.name || "N/A", icon: <User size={20} /> },
-    { label: "Date of Birth", value: user.dob || "N/A", icon: <Calendar size={20} /> },
-    { label: "Language", value: user.language || "English (US)", icon: <Globe size={20} /> },
+    { label: "Gender", value: user.gender || "N/A", icon: <Users size={20} /> },
+    { label: "Mobile Number", value: user.phone || "N/A", icon: <Phone size={20} /> },
     { label: "Contactable at", value: user.email || "N/A", icon: <Mail size={20} /> },
   ];
 
   const addressInfo = user.address
     ? [
-        { label: "State", value: user.address.state || `${user.address}`, icon: <MapPin size={20} /> },
-        { label: "District", value: user.address.district || `${user.city}`, icon: <Landmark size={20} /> },
-        { label: "Pincode", value: user.address.pincode || `${user.pincode}`, icon: <Edit3 size={20} /> },
-        { label: "State", value: user.address.locality || `${user.state}`, icon: <MapPin size={20} /> },
-        // { label: "Premise Name", value: user.address.premise || "N/A", icon: <MapPin size={20} /> },
+        { label: "Address", value: user.address, icon: <Home size={20} /> },
+        { label: "District", value: user.city || "N/A", icon: <Landmark size={20} /> },
+        { label: "State", value: user.state || "N/A", icon: <MapPin size={20} /> },
+        { label: "Pincode", value: user.pincode || "N/A", icon: <Edit3 size={20} /> },
       ]
     : [];
 
@@ -101,7 +109,7 @@ const AccountDetails = () => {
           </h2>
           <p className="text-gray-600 mb-6">
             {activeTab === "personal"
-              ? "Manage your personal details, including name, date of birth, and contact details."
+              ? "Your name, gender and contact details. Use Edit Profile to change them."
               : activeTab === "address"
               ? "View or update your address details for accurate communication."
               : "Track the status of your application or requests."}
@@ -146,9 +154,34 @@ const AccountDetails = () => {
           )}
 
           {activeTab === "status" && (
-            <div>
-              <p className="text-gray-800">The View Status feature is under development.</p>
-            </div>
+            grievances === null ? (
+              <p className="text-gray-500">Loading...</p>
+            ) : grievances.length === 0 ? (
+              <p className="text-gray-800">You have not filed any grievances yet.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="table-auto w-full text-left border-collapse">
+                  <thead className="bg-gray-800 text-white">
+                    <tr>
+                      <th className="p-3">Registration Number</th>
+                      <th className="p-3">Department</th>
+                      <th className="p-3">Received Date</th>
+                      <th className="p-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {grievances.map((grievance, index) => (
+                      <tr key={grievance.grievanceCode} className={`${index % 2 === 0 ? "bg-gray-50" : "bg-white"} hover:bg-gray-100`}>
+                        <td className="p-3">{grievance.grievanceCode}</td>
+                        <td className="p-3">{grievance.department}</td>
+                        <td className="p-3">{new Date(grievance.createdAt).toISOString().split("T")[0]}</td>
+                        <td className="p-3 font-semibold">{grievance.currentStatus}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
           )}
         </div>
       </div>

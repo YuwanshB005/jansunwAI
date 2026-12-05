@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "rewrites": [
+    { "source": "/api/local/:path*", "destination": "https://jansunwai-api.vercel.app/:path*" },
+    { "source": "/api/ai/:path*", "destination": "https://jansunwai-api.vercel.app/api/ai/:path*" },
+    { "source": "/api/analyzer/:path*", "destination": "https://jansunwai-api.vercel.app/api/analyzer/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

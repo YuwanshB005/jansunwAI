@@ -20,10 +20,8 @@ ROOT = Path(__file__).resolve().parents[1]
 RUN = ROOT / ".local-run"
 STATE = RUN / "session.json"
 SCRIPT = Path(__file__).resolve()
-SPAM_PYTHON = ROOT / ".venv" / "spam" / "bin" / "python"
 SERVICES = {
     "backend": (5050, "/health"),
-    "spam": (8000, "/openapi.json"),
     "citizen": (5173, "/"),
     "admin": (5174, "/"),
 }
@@ -71,13 +69,6 @@ def prepare_dependencies():
         executable = folder / "node_modules" / ("express" if folder_name == "backend" else ".bin/vite")
         install(folder_name, folder, ["npm", "ci", "--no-audit", "--no-fund", *flags],
                 [(folder / "package-lock.json").read_bytes(), node_version], executable)
-    if not SPAM_PYTHON.exists():
-        subprocess.run([sys.executable, "-m", "venv", str(SPAM_PYTHON.parents[1])], check=True)
-    requirements = ROOT / "scripts" / "requirements-local.txt"
-    # Fingerprint the venv's own interpreter, not whichever python3 runs this launcher.
-    venv_config = SPAM_PYTHON.parents[1] / "pyvenv.cfg"
-    install("spam", ROOT, [str(SPAM_PYTHON), "-m", "pip", "install", "--disable-pip-version-check", "-r", str(requirements)],
-            [requirements.read_bytes(), venv_config.read_bytes()], SPAM_PYTHON)
 
 
 def read_state():
@@ -203,7 +194,7 @@ def start():
             stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
         )
     STATE.write_text(json.dumps({"pid": child.pid, "token": token}))
-    print("Starting backend, spam checker, citizen app and admin app…", flush=True)
+    print("Starting backend, citizen app and admin app…", flush=True)
     try:
         deadline = time.monotonic() + 120
         while child.poll() is None and time.monotonic() < deadline:
@@ -239,8 +230,6 @@ def service_commands():
     return {
         "backend": (ROOT / "backend", [node, str(ROOT / "backend" / "server.js")],
                     {"HOST": "127.0.0.1", "PORT": str(SERVICES["backend"][0])}),
-        "spam": (ROOT / "scripts", [str(SPAM_PYTHON), str(ROOT / "scripts" / "main.py")],
-                 {"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}),
         **{
             service: (ROOT / folder, [node, str(ROOT / folder / "node_modules" / "vite" / "bin" / "vite.js"),
                                       "--host", "127.0.0.1", "--port", str(SERVICES[service][0]), "--strictPort"], {})
