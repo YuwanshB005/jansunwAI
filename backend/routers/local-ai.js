@@ -1,4 +1,4 @@
-const { geminiGenerate } = require("../utils/ai/gemini");
+const { grounded } = require("../utils/ai/knowledge");
 const prompt = require("../utils/ai/prompt");
 const express = require("express");
 const { providerJson, reportFailure } = require("../utils/providers");
@@ -32,12 +32,12 @@ router.post("/chat", async (req, res) => {
     if (!chat) return;
     const { question, history } = chat;
     try {
-        const answer = await geminiGenerate({
+        const result = await grounded({
             history,
             system: CHAT_INSTRUCTIONS,
             parts: [{ text: question }],
         });
-        res.json({ answer });
+        res.json(result);
     } catch (error) {
         reportFailure(res, "Gemini", error);
     }

@@ -1,4 +1,4 @@
-const { geminiGenerate } = require("../utils/ai/gemini");
+const { grounded } = require("../utils/ai/knowledge");
 const prompt = require("../utils/ai/prompt");
 // Staff AI features for the admin app, all scoped to the department the
 // officer logged in to:
@@ -110,14 +110,14 @@ router.post("/grievance/:grievanceCode/chat", asyncHandler(async (req, res) => {
     const extra = (session?.documents || [])
         .map((data) => ({ inlineData: { mimeType: "application/pdf", data: data.toString("base64") } }));
     try {
-        const answer = await geminiGenerate({
+        const result = await grounded({
             system: prompt("case") + "\n\n" + describeGrievance(grievance, attached.length > 0),
             history: chat.history,
             parts: [...attached, ...extra, { text: chat.question }],
             maxOutputTokens: 900,
             timeout: 45000,
-        });
-        res.json({ answer });
+        }, req.staff.departmentName);
+        res.json(result);
     } catch (error) {
         reportFailure(res, "Gemini", error);
     }
@@ -129,14 +129,14 @@ router.post("/department/chat", asyncHandler(async (req, res) => {
     if (!await withinAiLimit(req, res)) return;
     const overview = await describeDepartment(req.staff.departmentName);
     try {
-        const answer = await geminiGenerate({
+        const result = await grounded({
             system: prompt("department") + "\n\n" + overview,
             history: chat.history,
             parts: [{ text: chat.question }],
             maxOutputTokens: 1200,
             timeout: 45000,
-        });
-        res.json({ answer });
+        }, req.staff.departmentName);
+        res.json(result);
     } catch (error) {
         reportFailure(res, "Gemini", error);
     }

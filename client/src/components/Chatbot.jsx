@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AlertCircle, ArrowUp, Mic, MicOff, RotateCcw, Sparkles } from "lucide-react";
 import DOMPurify from "dompurify";
+import Sources from "../ui/Sources";
 import { loadChat, saveChat } from "../utilities/chat-storage";
 
 // Only the latest turns go back to the server; it keeps the last 20 too.
@@ -131,8 +132,8 @@ const Chatbot = () => {
     setError("");
     setLoading(true);
     try {
-      const { answer } = await callLocalAI("chat", JSON.stringify({ question: text, history }), "application/json");
-      setMessages((previous) => [...previous, { role: "assistant", text: answer }]);
+      const { answer, sources } = await callLocalAI("chat", JSON.stringify({ question: text, history }), "application/json");
+      setMessages((previous) => [...previous, { role: "assistant", text: answer, sources }]);
     } catch (failure) {
       // Take the unanswered question back out so it can be sent again.
       setMessages((previous) => previous.slice(0, -1));
@@ -187,8 +188,10 @@ const Chatbot = () => {
             ) : (
               <div key={index} className="flex items-start gap-3">
                 <span className="mt-0.5 flex h-8 w-8 flex-none items-center justify-center rounded-full bg-[#efe9ff] text-[#6a46d1]"><Sparkles size={15} aria-hidden /></span>
-                <div className="max-w-[85%] space-y-2 leading-relaxed"
-                  dangerouslySetInnerHTML={{ __html: formatResponse(message.text) }} />
+                <div className="min-w-0 max-w-[85%] space-y-2 leading-relaxed">
+                  <div dangerouslySetInnerHTML={{ __html: formatResponse(message.text) }} />
+                  <Sources sources={message.sources} />
+                </div>
               </div>
             )
           ))}

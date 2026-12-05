@@ -274,12 +274,18 @@ def serve():
             children[name] = subprocess.Popen(command, cwd=cwd, env={**os.environ, **env},
                                               stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
 
+    knowledge = None
     try:
         for name in commands:
             if stopping:
                 break
             launch(name, "w")
         while not stopping:
+            if knowledge is None and ready():
+                with (RUN / "knowledge.log").open("a") as log:
+                    knowledge = subprocess.Popen([shutil.which("node"), "scripts/ingest-knowledge.js"],
+                                                 cwd=ROOT / "backend", stdout=log, stderr=subprocess.STDOUT,
+                                                 start_new_session=True)
             for name, child in list(children.items()):
                 if child.poll() is None:
                     continue
@@ -298,6 +304,8 @@ def serve():
                     launch(name, "a")
             time.sleep(0.2)
     finally:
+        if knowledge is not None and knowledge.poll() is None:
+            children["knowledge"] = knowledge
         finish_children(children)
 
 

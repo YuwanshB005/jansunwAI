@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Bot } from "lucide-react";
+import Sources from "../ui/Sources";
 import { loadChat, saveChat } from "../utilities/chat-storage";
 
 // Only the latest turns go back to the server; it keeps the last 20 too.
@@ -37,7 +38,7 @@ const ChatPanel = ({ endpoint, storageKey, title, emptyText, placeholder, childr
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || result.detail || "The AI assistant is unavailable. Please try again.");
-      setMessages((previous) => [...previous, { role: "assistant", text: result.answer }]);
+      setMessages((previous) => [...previous, { role: "assistant", text: result.answer, sources: result.sources }]);
     } catch (failure) {
       // Take the unanswered question back out so it can be sent again.
       setMessages((previous) => previous.slice(0, -1));
@@ -68,11 +69,12 @@ const ChatPanel = ({ endpoint, storageKey, title, emptyText, placeholder, childr
         {messages.length === 0 && !loading && <p className="text-sub">{emptyText}</p>}
         {messages.map((message, index) => (
           <div key={index} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
-            <p className={`max-w-[88%] rounded-lg px-4 py-2.5 leading-relaxed whitespace-pre-wrap ${
+            <div className={`max-w-[88%] rounded-lg px-4 py-2.5 leading-relaxed whitespace-pre-wrap ${
               message.role === "user" ? "bg-peacock text-white" : "border border-line bg-white text-text"
             }`}>
               {message.text}
-            </p>
+              <Sources sources={message.sources} />
+            </div>
           </div>
         ))}
         {loading && (

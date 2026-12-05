@@ -755,6 +755,26 @@ describe("Jansunwai backend", { skip: !hasMongod && "mongod is not installed and
         });
     });
 
+    describe("official rules", () => {
+        test("retrieves within the selected department and validates page citations", async () => {
+            const { Chunk } = require("../models/knowledge");
+            const { embed } = require("../utils/ai/gemini");
+            const { searchRules, citedAnswer } = require("../utils/ai/knowledge");
+            const [embedding] = await embed(["Speed Post delivery"], "RETRIEVAL_DOCUMENT");
+            for (const department of ["Posts", "Telecommunications"]) {
+                await Chunk.create({ sourceId: department, ordinal: 0, title: department + " charter",
+                    url: "https://example.test/charter.pdf", page: 4, department, text: "Service times", embedding });
+            }
+            const result = await searchRules("Speed Post delivery", "Posts");
+            assert.deepEqual(result.passages.map(p => p.title), ["Posts charter"]);
+            const response = citedAnswer("Read [1]. Ignore [29].", result.passages);
+            assert.equal(response.sources[0].page, 4);
+            assert.doesNotMatch(response.answer, /29/);
+            assert.equal((await searchRules("health", "Health & Family Welfare")).available, false);
+            await Chunk.deleteMany({ sourceId: { $in: ["Posts", "Telecommunications"] } });
+        });
+    });
+
     describe("errors", () => {
         test("malformed JSON gets a JSON 400 instead of an HTML error page", async () => {
             const response = await call("POST", "/user/login",

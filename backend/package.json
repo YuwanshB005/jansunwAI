@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "server.js",
   "scripts": {
+    "ingest-knowledge": "node scripts/ingest-knowledge.js",
     "test": "node --test \"test/**/*.test.js\"",
     "start": "node server.js",
     "dev": "nodemon server.js",
@@ -25,7 +26,8 @@
     "multer": "^2.5.0"
   },
   "devDependencies": {
-    "nodemon": "^3.1.9"
+    "nodemon": "^3.1.9",
+    "pdfjs-dist": "^4.10.38"
   },
   "engines": {
     "node": ">=22"

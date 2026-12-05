@@ -1,0 +1,74 @@
+[
+  {
+    "id": "post",
+    "department": "Posts",
+    "title": "Citizens’ Charter of the Department of Posts",
+    "publisher": "Department of Posts",
+    "year": 2021,
+    "url": "https://www.indiapost.gov.in/documents/CitizenCharter2021.pdf"
+  },
+  {
+    "id": "telecom",
+    "department": "Telecommunications",
+    "title": "Telecom Consumers Complaint Redressal Regulations (consolidated)",
+    "publisher": "Telecom Regulatory Authority of India",
+    "year": 2012,
+    "url": "https://trai.gov.in/sites/default/files/2024-09/CA_05012012.pdf"
+  },
+  {
+    "id": "telecom-amendment",
+    "department": "Telecommunications",
+    "title": "Telecom Consumers Complaint Redressal (Fourth Amendment) Regulations",
+    "publisher": "Telecom Regulatory Authority of India",
+    "year": 2026,
+    "url": "https://trai.gov.in/sites/default/files/2026-11/Regulation_02112026.pdf"
+  },
+  {
+    "id": "bank",
+    "department": "Financial Services (Banking Division)",
+    "title": "Reserve Bank – Integrated Ombudsman Scheme",
+    "publisher": "Reserve Bank of India",
+    "year": 2026,
+    "url": "https://sbi.bank.in/documents/136/1364568/Reserve%2BBank%2BIntegrated%2BOmbudsman%2BScheme%2B2026.pdf/f7e84648-b034-bf5d-95f9-76a4d3ef9a4a?version=1.0"
+  },
+  {
+    "id": "tax",
+    "department": "Central Board of Direct Taxes (Income Tax)",
+    "title": "Taxpayers’ Charter",
+    "publisher": "Central Board of Direct Taxes",
+    "year": 2020,
+    "url": "https://www.incometax.gov.in/iec/foportal/sites/default/files/2022-08/taxpayer-charter-english.pdf"
+  },
+  {
+    "id": "epfo",
+    "department": "Labour and Employment",
+    "title": "Citizen’s Charter",
+    "publisher": "Employees’ Provident Fund Organisation",
+    "year": 2022,
+    "url": "https://pmvbry-cdn.epfindia.gov.in/wp-content/uploads/2025/11/CitizenCharter.pdf"
+  },
+  {
+    "id": "health",
+    "department": "Health & Family Welfare",
+    "title": "Revised Grievance Redressal Guidelines under AB PM-JAY",
+    "publisher": "National Health Authority",
+    "year": 2021,
+    "url": "https://sha.kerala.gov.in/wp-content/uploads/2023/06/OM-Grievance-Redressal-Guideline-Dec-2021.pdf"
+  },
+  {
+    "id": "housing",
+    "department": "Housing and Urban Affairs",
+    "title": "PMAY-U 2.0 Scheme Guidelines",
+    "publisher": "Ministry of Housing and Urban Affairs",
+    "year": 2024,
+    "url": "https://pmay-urban.gov.in/uploads/guidelines/Operational-Guidelines-of-PMAY-U-2.pdf"
+  },
+  {
+    "id": "personnel",
+    "department": "Personnel and Training",
+    "title": "Citizens’/Clients’ Charter",
+    "publisher": "Department of Personnel and Training",
+    "year": 2025,
+    "url": "https://master-dopt.digifootprint.gov.in/static/uploads/2025/08/2ccc8e706cb0fa1fae0e23de3d92ee00.pdf"
+  }
+]
