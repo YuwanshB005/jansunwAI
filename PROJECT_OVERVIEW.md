@@ -39,31 +39,64 @@ cd backend && npm run create-staff -- --email officer@example.gov.in --name "A. 
 GitHub Actions (`.github/workflows/ci.yml`) runs all of these on every push to
 `main` and on pull requests, plus `npm audit --omit=dev`.
 
+To remove test data from the database, use addresses ending in
+`@example.test` while testing, then run this. It previews first; `--yes`
+deletes those citizens, grievances, uploads, messages, staff and rate-limit
+records, and nothing else.
+
+```sh
+cd backend && npm run cleanup-test-data
+npm run cleanup-test-data -- --yes
+```
+
 ## What it does
 
 **Citizens** sign up, log in, choose a department, pick a category and
 subcategory, describe the problem, and may attach a PDF (up to 4 MB). Each
 grievance gets a code such as `GRV-…`. The dashboard and Account Activity list
 the citizen's grievances; anyone with a code can see its status only. Citizens
-can edit their profile, change their password, ask the Gemini chatbot (with
-Hindi voice input through AssemblyAI), and send a message from the Contact page.
+can edit their profile, change their password, and send a message from the
+Contact page. The public pages show whether you are logged in, and the
+grievance form shows which account it files under.
+
+The **citizen chatbot** (Gemini) is a conversation: earlier messages go with
+each question, so follow-ups work. It knows this portal's departments,
+categories and subcategories (read from `backend/departments.js`), names the
+exact ones to pick, and says so when no department fits. Questions can be
+typed in English or Hindi, or spoken in Hindi (transcribed by AssemblyAI). The
+conversation lasts for the browser tab and is cleared on login and logout.
 
 **Staff** log in for one department and see only its grievances. They change
 the status (including Rejected), mark AI assistance, open attached documents,
-ask the AI PDF Analyzer questions about a PDF, download a PDF report, and see
-Insights built from the department's data. Every change is recorded with who
-made it. Administrators (department `all`) also manage staff accounts and read
-Contact messages.
+download a PDF report, and see Insights built from the department's data.
+Every change is recorded with who made it. Administrators (department `all`)
+also manage staff accounts and read Contact messages.
+
+**Staff AI features** (Gemini), all limited to the officer's department:
+
+- **AI summary**: each genuine grievance gets a two-to-three sentence summary,
+  read from its description and attached PDF. It is made the first time staff
+  open the grievance and then stored. Grievances flagged as possible spam are
+  summarised only on request. Citizens never see summaries.
+- **Grievance chat**: a conversation about one grievance that already knows
+  its details and attached PDF. Officers may add up to three more PDFs (kept
+  for 30 minutes per login), for example an inspection report.
+- **Ask AI**: a conversation about all of the department's grievances, such as
+  counts, the oldest open cases, summaries and suggested next steps.
+
+Complainants' email addresses are never sent to the AI.
 
 **Spam** is flagged for staff review, never blocked. The trained model
 (`scripts/model.pkl`, exported to `backend/spam-model.json` by
-`scripts/export_spam_model.py`) misclassifies many genuine complaints, so it
+`scripts/export_spam_model.py`, which needs Python with scikit-learn and only
+has to run again if the model changes) misclassifies many genuine complaints, so it
 only flags when very confident; simple rules catch links, promotional wording,
 and repeated or very short text.
 
 **Security**: sessions are HttpOnly cookies (2 hours for citizens, 8 for
 staff); five failed logins lock an account for 15 minutes; AI features are
-limited to 20 requests per 10 minutes per citizen; uploads must be real PDFs.
+limited to 20 requests per 10 minutes per citizen and 60 per 10 minutes per
+officer; uploads must be real PDFs.
 
 ## Deploy to Vercel
 
@@ -89,5 +122,5 @@ The repository deploys as three Vercel projects:
    production `MONGO_URI`.
 
 Because the frontends reach the API through rewrites, cookies are first-party
-on each frontend's own domain. Uploads and analyzer PDFs stay under Vercel's
-4.5 MB request limit.
+on each frontend's own domain. Uploads and the PDFs added to a grievance chat
+stay under Vercel's 4.5 MB request limit.

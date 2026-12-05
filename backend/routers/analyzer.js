@@ -2,7 +2,7 @@
 // officer logged in to:
 // - a short summary of each genuine grievance (stored after the first request);
 // - a chat about one grievance, which reads its attached PDF plus any extra
-//   PDFs the officer adds ("init_rag");
+//   PDFs the officer adds (".../documents", kept 30 minutes per login);
 // - a chat across the department's grievances (the "Ask AI" page).
 const express = require("express");
 const multer = require("multer");
