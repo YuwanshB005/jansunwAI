@@ -1,9 +1,13 @@
+const { geminiGenerate } = require("./ai/gemini");
+const prompt = require("./ai/prompt");
 // What the staff AI features tell Gemini about grievances: one grievance in
 // full (with its attached PDF) for summaries and the grievance chat, or a
 // compact table of a department's grievances for the "Ask AI" page.
 const Grievance = require("../models/grievance");
-const { uploadsBucket, findStoredFile } = require("./files");
-const { geminiGenerate } = require("./providers");
+const { findStoredFile } = require("./files");
+
+
+const { filePart } = require("./attachments");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // The department chat sees at most this many grievances, newest first.
@@ -19,13 +23,11 @@ function oneLine(value, limit) {
     return flat.length > limit ? `${flat.slice(0, limit - 1)}…` : flat;
 }
 
-// The grievance's attached PDF as a Gemini part, or null when it has none.
-async function attachedPdfPart(grievance) {
-    const file = grievance.fileName && await findStoredFile(grievance.fileName);
-    if (!file) return null;
-    const chunks = [];
-    for await (const chunk of uploadsBucket().openDownloadStream(file._id)) chunks.push(chunk);
-    return { inlineData: { mimeType: "application/pdf", data: Buffer.concat(chunks).toString("base64") } };
+async function attachmentParts(grievance) {
+    const names = grievance.attachments?.length ? grievance.attachments.map(item => item.fileName)
+        : grievance.fileName ? [grievance.fileName] : [];
+    const files = await Promise.all(names.map(findStoredFile));
+    return Promise.all(files.filter(Boolean).map(filePart));
 }
 
 // Everything staff can see about one grievance, as plain text. The
@@ -44,21 +46,17 @@ function describeGrievance(grievance, hasDocument) {
         `Flagged as possible spam: ${grievance.isSpam ? `yes (${(grievance.spamReasons || []).join(", ") || "spam check"})` : "no"}`,
         `Description: ${grievance.description}`,
         grievance.remarks ? `Remarks: ${grievance.remarks}` : "",
-        `Attached document: ${hasDocument ? "yes, included as the first PDF" : "none"}`,
+        `Attached document: ${hasDocument ? "yes, included" : "none"}`,
         history.length ? `Status history:\n${history.join("\n")}` : "",
     ].filter(Boolean).join("\n");
 }
 
 // Generates, stores and returns a short summary of one grievance.
 async function summarizeGrievance(grievance) {
-    const document = await attachedPdfPart(grievance);
+    const documents = await attachmentParts(grievance);
     const summary = await geminiGenerate({
-        system: "You summarise citizen grievances for the government officer who must act on them. "
-            + "Write two or three plain sentences in English (translate if the grievance is in Hindi): "
-            + "what happened, what the citizen is asking for, and key facts such as dates, amounts and "
-            + "reference numbers from the description and the attached document. "
-            + "Use only the information given. No Markdown, no headings.",
-        parts: [...(document ? [document] : []), { text: describeGrievance(grievance, Boolean(document)) }],
+        system: prompt("summary"),
+        parts: [...documents, { text: describeGrievance(grievance, documents.length > 0) }],
         maxOutputTokens: 300,
         timeout: 45000,
     });
@@ -96,4 +94,4 @@ async function describeDepartment(departmentName, now = new Date()) {
     ].join("\n");
 }
 
-module.exports = { attachedPdfPart, describeGrievance, summarizeGrievance, describeDepartment };
+module.exports = { attachmentParts, describeGrievance, summarizeGrievance, describeDepartment };

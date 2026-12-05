@@ -14,6 +14,15 @@ function isPdf(buffer) {
     return buffer.subarray(0, 5).toString("latin1") === "%PDF-";
 }
 
+function contentType(buffer) {
+    if (isPdf(buffer)) return "application/pdf";
+    if (buffer.subarray(0, 3).equals(Buffer.from([255, 216, 255]))) return "image/jpeg";
+    if (buffer.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))) return "image/png";
+    if (buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WEBP" &&
+        ["VP8 ", "VP8L", "VP8X"].includes(buffer.toString("ascii", 12, 16))) return "image/webp";
+    return null;
+}
+
 // Letters, digits, dot, dash and underscore only: safe in a URL path and in a
 // Content-Disposition header.
 function safeFileName(name) {
@@ -33,11 +42,6 @@ async function findStoredFile(filename) {
     return file || null;
 }
 
-function markAttached(filename) {
-    return mongoose.connection.db.collection("uploads.files")
-        .updateOne({ filename }, { $set: { "metadata.attached": true } });
-}
-
 // Uploads never attached to a grievance (for example an abandoned form) are
 // deleted after a day. Runs on each new upload; no scheduler needed.
 async function deleteStaleUploads(limit = 20) {
@@ -50,5 +54,5 @@ async function deleteStaleUploads(limit = 20) {
 }
 
 module.exports = {
-    MAX_UPLOAD_BYTES, uploadsBucket, isPdf, safeFileName, storedFileName, findStoredFile, markAttached, deleteStaleUploads,
+    MAX_UPLOAD_BYTES, uploadsBucket, contentType, isPdf, safeFileName, storedFileName, findStoredFile, deleteStaleUploads,
 };

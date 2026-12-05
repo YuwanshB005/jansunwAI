@@ -87,8 +87,7 @@ describe("Jansunwai backend", { skip: !hasMongod && "mongod is not installed and
             if (String(url).startsWith("https://generativelanguage.googleapis.com/")) {
                 const body = JSON.parse(options.body);
                 geminiRequests.push(body);
-                const question = body.contents.at(-1).parts.at(-1).text;
-                return Response.json({ candidates: [{ content: { parts: [{ text: `Answer to: ${question}` }] } }] });
+                return Response.json(require("./fake-gemini").fakeGemini(body));
             }
             return realFetch(url, options);
         });
@@ -531,9 +530,42 @@ describe("Jansunwai backend", { skip: !hasMongod && "mongod is not installed and
             const first = await call("POST", "/upload", { cookie: token, raw: form("file", [[pdf, "my \"report\".pdf"]]) });
             const second = await call("POST", "/upload", { cookie: token, raw: form("file", [[pdf, "my \"report\".pdf"]]) });
             assert.equal(first.status, 201);
-            assert.match(first.json.filename, /^[0-9a-f]{16}-my_report_.pdf$/);
+            assert.match(first.json.filename, /^[0-9a-f]{16}-attachment.pdf$/);
             assert.notEqual(first.json.filename, second.json.filename);
             fileName = first.json.filename;
+        });
+
+        test("files three byte-checked formats with officer access scoped to the department", async () => {
+            const files = [Buffer.from("89504e470d0a1a0a", "hex"), Buffer.from("ffd8ffe0", "hex"), Buffer.from("RIFF0000WEBPVP8L")];
+            const names = [];
+            for (const bytes of files) {
+                const result = await call("POST", "/upload", { cookie: token, raw: form("file", [[bytes, "receipt.png"]]) });
+                assert.equal(result.status, 201);
+                names.push(result.json.filename);
+            }
+            const body = { ...postsGrievance, description: "Photos of delayed articles", attachments: names };
+            assert.equal((await call("POST", "/grievance", { cookie: otherToken, body })).status, 400);
+            assert.equal((await call("POST", "/grievance", { cookie: token, body: { ...body, attachments: [...names, "fourth"] } })).status, 400);
+            const result = await call("POST", "/grievance", { cookie: token, body });
+            assert.equal(result.status, 201);
+            assert.deepEqual(result.json.attachments.map(f => f.kind), ["image/png", "image/jpeg", "image/webp"]);
+            for (const name of names) {
+                assert.equal((await call("GET", "/file/" + name, { staff: postsStaff })).status, 200);
+                assert.equal((await call("GET", "/file/" + name, { staff: healthStaff })).status, 404);
+            }
+        });
+
+        test("SDK handles structured output, tool calls and deterministic embeddings", async () => {
+            const { structured, turn, embed } = require("../utils/ai/gemini");
+            const req = { system: "Test", parts: [{ text: "Hello" }] };
+            assert.deepEqual(await structured(req, { type: "object", properties: { answer: { type: "string" } } }), { answer: "Hello" });
+            const response = await turn({ ...req, parts: [{ text: "Call the test tool" }],
+                config: { tools: [{ functionDeclarations: [{ name: "lookup", description: "Test lookup" }] }] } });
+            assert.equal(response.functionCalls[0].name, "lookup");
+            const vectors = await embed(["alpha", "beta", "alpha"], "RETRIEVAL_DOCUMENT");
+            assert.equal(vectors[0].length, 768);
+            assert.deepEqual(vectors[0], vectors[2]);
+            assert.notDeepEqual(vectors[0], vectors[1]);
         });
 
         test("a grievance can attach only the citizen's own, unused upload", async () => {

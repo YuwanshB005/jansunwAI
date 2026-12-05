@@ -15,7 +15,7 @@ const { readSessions, checkLogin } = require("./middlewares/auth");
 const { ensureConnected } = require("./connection");
 const { DEPARTMENT_LIST } = require("./departments");
 const {
-    MAX_UPLOAD_BYTES, uploadsBucket, isPdf, storedFileName, findStoredFile, deleteStaleUploads,
+    MAX_UPLOAD_BYTES, uploadsBucket, contentType, safeFileName, storedFileName, findStoredFile, deleteStaleUploads,
 } = require("./utils/files");
 const asyncHandler = require("./utils/async-handler");
 
@@ -61,16 +61,17 @@ app.post("/upload", checkLogin, upload.single("file"), asyncHandler(async (req, 
     if (!req.file) {
         return res.status(400).json({ error: "No file uploaded" });
     }
-    if (!isPdf(req.file.buffer)) {
-        return res.status(400).json({ error: "Only PDF files can be uploaded" });
+    const kind = contentType(req.file.buffer);
+    if (!kind) {
+        return res.status(400).json({ error: "Choose a PDF, JPEG, PNG or WebP file" });
     }
     const bucket = uploadsBucket();
     if (!bucket) return res.status(503).json({ error: "File storage is not ready. Try again shortly." });
 
-    const filename = storedFileName(req.file.originalname);
+    const filename = storedFileName("attachment." + kind.split("/")[1]);
     await new Promise((resolve, reject) => {
         bucket.openUploadStream(filename, {
-            metadata: { contentType: "application/pdf", uploadedBy: req.user.user.email, attached: false },
+            metadata: { contentType: kind, originalName: safeFileName(req.file.originalname), uploadedBy: req.user.user.email, attached: false },
         })
             .on("finish", resolve)
             .on("error", reject)
@@ -83,8 +84,8 @@ app.post("/upload", checkLogin, upload.single("file"), asyncHandler(async (req, 
 // The uploader, and staff of the department the file's grievance belongs to.
 async function canReadFile(req, file) {
     if (req.user && file.metadata?.uploadedBy === req.user.user.email) return true;
-    if (!req.staff || !(await Staff.exists({ _id: req.staff._id, active: true }))) return false;
-    return Boolean(await Grievance.exists({ fileName: file.filename, department: req.staff.departmentName }));
+    if (!req.staff || !(await Staff.exists({ _id: req.staff._id, active: true, department: { $in: ["all", req.staff.department] } }))) return false;
+    return Boolean(await Grievance.exists({ $or: [{ fileName: file.filename }, { "attachments.fileName": file.filename }], department: req.staff.departmentName }));
 }
 
 function sendFile(disposition) {
@@ -95,7 +96,8 @@ function sendFile(disposition) {
         const file = await findStoredFile(req.params.filename);
         if (!file || !(await canReadFile(req, file))) return res.status(404).json({ error: "File not found" });
 
-        res.set("Content-Type", "application/pdf");
+        res.set("Content-Type", file.metadata?.contentType || "application/pdf");
+        res.set("Cache-Control", "private, no-store");
         res.set("Content-Disposition", `${disposition}; filename="${file.filename}"`);
         res.set("X-Content-Type-Options", "nosniff");
         bucket.openDownloadStream(file._id)
@@ -134,7 +136,7 @@ app.use((error, _req, res, _next) => {
     }
     if (error instanceof multer.MulterError) {
         const tooLarge = error.code === "LIMIT_FILE_SIZE";
-        const message = tooLarge ? "PDF files must be 4 MB or smaller" : "Upload PDF files in the expected field";
+        const message = tooLarge ? "Files must be 4 MB or smaller" : "Upload PDF files in the expected field";
         return res.status(tooLarge ? 413 : 400).json({ error: message, message, detail: message });
     }
     if (error instanceof mongoose.Error.CastError) {

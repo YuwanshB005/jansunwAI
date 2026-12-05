@@ -1,5 +1,7 @@
+const { geminiGenerate } = require("../utils/ai/gemini");
+const prompt = require("../utils/ai/prompt");
 const express = require("express");
-const { providerJson, geminiGenerate, reportFailure } = require("../utils/providers");
+const { providerJson, reportFailure } = require("../utils/providers");
 const { checkLogin } = require("../middlewares/auth");
 const { isLimited, recordHit, limitMessage } = require("../utils/rate-limit");
 const asyncHandler = require("../utils/async-handler");
@@ -22,33 +24,8 @@ router.use(checkLogin, asyncHandler(async (req, res, next) => {
 
 // What the chatbot knows about this portal, built from the same department
 // list the grievance form uses so the two always agree.
-const PORTAL_GUIDE = [
-    "This portal is Jansunwai. Citizens file a grievance from their dashboard: open "
-        + "\"File a grievance\", choose the department, then pick a main category and a subcategory, "
-        + "describe the problem, and optionally attach a PDF of up to 4 MB. Each grievance gets a code "
-        + "starting with GRV- that can be tracked under \"Track a grievance\", with or without logging in.",
-    "These are the only departments on this portal, with their main categories and subcategories:",
-    ...DEPARTMENT_LIST.map(({ name, categories }) => `- ${name}: ${Object.entries(categories)
-        .map(([category, subcategories]) => `${category} (${subcategories.join(", ")})`).join("; ")}`),
-    "When the citizen asks where or how to file, name the exact department, main category and subcategory "
-        + "from this list, spelled as above. Never invent a department or category.",
-    "If nothing on the list fits (for example an electricity bill), tell the citizen directly that Jansunwai "
-        + "has no department for it, and point them to where such complaints usually go, such as their state "
-        + "electricity distribution company or the national CPGRAMS portal (pgportal.gov.in).",
-    "When asked what to attach, name the documents that prove this citizen's particular problem, "
-        + "tailored to it rather than a generic list (for a lost speed post parcel, say: the booking receipt "
-        + "with the tracking number and a screenshot of the tracking status). Remind them to combine the "
-        + "documents into one PDF of up to 4 MB.",
-].join("\n");
-
-const CHAT_INSTRUCTIONS = [
-    "You are a chat assistant that explains general steps for filing a grievance in India.",
-    "Use the earlier messages in the conversation to understand follow-up questions.",
-    "Keep the answer brief and do not invent official contact details.",
-    "Reply in the same language and script as the question: English for an English question, "
-        + "Hindi for a Hindi question. Keep department, category and subcategory names exactly as listed.",
-    PORTAL_GUIDE,
-].join("\n\n");
+const CHAT_INSTRUCTIONS = [prompt("citizen"), ...DEPARTMENT_LIST.map(({ name, categories }) =>
+    `- ${name}: ${Object.entries(categories).map(([key, values]) => `${key} (${values.join(", ")})`).join("; ")}`)].join("\n");
 
 router.post("/chat", async (req, res) => {
     const chat = readChatRequest(req, res);

@@ -1,3 +1,5 @@
+const { geminiGenerate } = require("../utils/ai/gemini");
+const prompt = require("../utils/ai/prompt");
 // Staff AI features for the admin app, all scoped to the department the
 // officer logged in to:
 // - a short summary of each genuine grievance (stored after the first request);
@@ -10,9 +12,9 @@ const AnalyzerSession = require("../models/analyzer-session");
 const Grievance = require("../models/grievance");
 const { checkStaff } = require("../middlewares/auth");
 const { MAX_UPLOAD_BYTES, isPdf } = require("../utils/files");
-const { geminiGenerate, reportFailure } = require("../utils/providers");
+const { reportFailure } = require("../utils/providers");
 const { readChatRequest } = require("../utils/chat");
-const { attachedPdfPart, describeGrievance, summarizeGrievance, describeDepartment } = require("../utils/grievance-ai");
+const { attachmentParts, describeGrievance, summarizeGrievance, describeDepartment } = require("../utils/grievance-ai");
 const { isLimited, recordHit, limitMessage } = require("../utils/rate-limit");
 const asyncHandler = require("../utils/async-handler");
 
@@ -97,7 +99,7 @@ router.post("/grievance/:grievanceCode/chat", asyncHandler(async (req, res) => {
     if (!grievance) return;
     if (!await withinAiLimit(req, res)) return;
 
-    const attached = await attachedPdfPart(grievance);
+    const attached = await attachmentParts(grievance);
     // Extra PDFs count only for the grievance they were added to, and only
     // until the session expires (TTL deletion runs about once a minute).
     const session = await AnalyzerSession.findOneAndUpdate(
@@ -109,16 +111,9 @@ router.post("/grievance/:grievanceCode/chat", asyncHandler(async (req, res) => {
         .map((data) => ({ inlineData: { mimeType: "application/pdf", data: data.toString("base64") } }));
     try {
         const answer = await geminiGenerate({
-            system: "You help a government grievance officer work on one grievance. "
-                + "Answer from the grievance details below and the attached PDF documents"
-                + (extra.length ? ` (the citizen's document${attached ? " first, then " : ""}${extra.length} more added by the officer)` : "")
-                + ". If the answer is not in them, say so in one sentence. Only when the officer asks how to handle "
-                + "or respond to the grievance may you add general advice, marked as general advice. Use earlier "
-                + "messages to understand follow-up questions. Be concise, plain text without Markdown. Answer in "
-                + "the language of the officer's latest question: English unless that question is written in Hindi.\n\n"
-                + describeGrievance(grievance, Boolean(attached)),
+            system: prompt("case") + "\n\n" + describeGrievance(grievance, attached.length > 0),
             history: chat.history,
-            parts: [...(attached ? [attached] : []), ...extra, { text: chat.question }],
+            parts: [...attached, ...extra, { text: chat.question }],
             maxOutputTokens: 900,
             timeout: 45000,
         });
@@ -135,15 +130,7 @@ router.post("/department/chat", asyncHandler(async (req, res) => {
     const overview = await describeDepartment(req.staff.departmentName);
     try {
         const answer = await geminiGenerate({
-            system: "You help a government grievance officer understand their department's grievances. "
-                + "Answer only from the grievance list below: counts, trends, the oldest or most urgent cases, "
-                + "and summaries of particular grievances. Mention grievance codes so the officer can open them. "
-                + "If the list does not contain the answer, say so. When asked what to do, suggest practical next "
-                + "steps for the officer based on the grievance's details (for example whom to contact, what to "
-                + "check, and the citizen's deadline). Grievances marked possible spam may not be "
-                + "genuine; say so when you include them. Use earlier messages to understand follow-up questions. "
-                + "Be concise, plain text without Markdown. Answer in the language of the officer's latest question: "
-                + "English unless that question is written in Hindi.\n\n" + overview,
+            system: prompt("department") + "\n\n" + overview,
             history: chat.history,
             parts: [{ text: chat.question }],
             maxOutputTokens: 1200,

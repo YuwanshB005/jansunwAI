@@ -3,7 +3,7 @@ const mongoose = require("mongoose");
 const Grievance = require("../models/grievance");
 const { checkLogin, checkStaff } = require("../middlewares/auth");
 const { CATEGORIES_BY_NAME } = require("../departments");
-const { findStoredFile, markAttached } = require("../utils/files");
+const { attachmentNames, ownedUploads, describeFile, claimUploads, releaseUploads } = require("../utils/attachments");
 const { assessSpam } = require("../utils/spam");
 const asyncHandler = require("../utils/async-handler");
 
@@ -26,6 +26,8 @@ function codeParam(req) {
 function citizenView(grievance) {
     const plain = grievance.toObject ? grievance.toObject() : { ...grievance };
     for (const field of STAFF_ONLY_FIELDS) delete plain[field];
+    if (plain.attachments) plain.attachments = plain.attachments.map(({ fileName, kind, originalName, size }) =>
+        ({ fileName, kind, originalName, size }));
     plain.statusHistory = (plain.statusHistory || []).map(({ status, at }) => ({ status, at }));
     return plain;
 }
@@ -48,13 +50,10 @@ router.post("/", checkLogin, asyncHandler(async (req, res) => {
         return res.status(400).json({ error: "Choose a category and subcategory from the list.", fields: ["category"] });
     }
 
-    const fileName = text(body.fileName) || undefined;
-    if (fileName) {
-        const file = await findStoredFile(fileName);
-        if (!file || file.metadata?.uploadedBy !== req.user.user.email || file.metadata?.attached) {
-            return res.status(400).json({ error: "Upload the document again before submitting." });
-        }
-    }
+    const names = attachmentNames(body);
+    if (!names) return res.status(400).json({ error: "Choose up to three different attachments." });
+    const files = await ownedUploads(names, req.user.user.email);
+    if (!files) return res.status(400).json({ error: "Upload the document again before submitting." });
 
     // Possible spam is flagged for staff review, never rejected: the model
     // misclassifies many genuine complaints.
@@ -67,22 +66,24 @@ router.post("/", checkLogin, asyncHandler(async (req, res) => {
         subcategory,
         remarks: text(body.remarks) || undefined,
         description,
-        fileName,
+        fileName: body.fileName ? names[0] : undefined,
+        attachments: files.length ? files.map(describeFile) : undefined,
         isSpam: spam.spam,
         spamScore: Math.round(spam.probability * 1000) / 1000,
         spamReasons: spam.reasons,
         statusHistory: [{ status: "Complaint Filed", byName: req.user.user.name }],
     });
+    if (!await claimUploads(files, grievance._id)) return res.status(400).json({ error: "This upload has already been used." });
     let saved;
     try {
         saved = await grievance.save();
     } catch (error) {
+        if (files.length) await releaseUploads(grievance._id);
         if (error instanceof mongoose.Error.ValidationError) {
             return res.status(400).json({ error: "Check the grievance details.", fields: Object.keys(error.errors) });
         }
         throw error;
     }
-    if (fileName) await markAttached(fileName);
     res.status(201).json(citizenView(saved));
 }));
 

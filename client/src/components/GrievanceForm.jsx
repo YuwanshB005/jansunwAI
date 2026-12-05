@@ -4,6 +4,8 @@ import { clearChat } from "../utilities/chat-storage";
 import { AlertCircle, CheckCircle2, ChevronLeft, FileText, Info, UploadCloud } from "lucide-react";
 import { DEPARTMENTS } from "../ui/departments";
 
+import { uploadFiles, fileTypes } from "../utilities/uploads";
+
 const MAX_DESCRIPTION = 5000;
 
 const GrievanceForm = () => {
@@ -12,7 +14,7 @@ const GrievanceForm = () => {
   const [subcategory, setSubcategory] = useState("");
   const [description, setDescription] = useState("");
   const [remarks, setRemarks] = useState("");
-  const [file, setFile] = useState(null);
+  const [files, setFiles] = useState([]);
   const [categories, setCategories] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
@@ -62,28 +64,12 @@ const GrievanceForm = () => {
     setError(null);
     setSubmitting(true);
     try {
-      // Step 1: upload the supporting PDF, if one was chosen.
-      let fileName;
-      if (file) {
-        const upload = new FormData();
-        upload.append("file", file);
-        const uploadResponse = await fetch("/api/local/upload", { method: "POST", body: upload, credentials: "include" });
-        const uploadResult = await uploadResponse.json().catch(() => ({}));
-        if (uploadResponse.status === 401) {
-          navigate("/login");
-          return;
-        }
-        if (uploadResponse.status !== 201) {
-          setError(uploadResult.error || "The PDF could not be uploaded. Choose a PDF of up to 4 MB.");
-          return;
-        }
-        fileName = uploadResult.filename;
-      }
+      const names = await uploadFiles(files);
 
       // Step 2: file the grievance (the server flags possible spam for review).
       const response = await fetch("/api/local/grievance", {
         method: "POST",
-        body: JSON.stringify({ department, category, subcategory, description, remarks, fileName }),
+        body: JSON.stringify({ department, category, subcategory, description, remarks, ...(names.length === 1 ? { fileName: names[0] } : { attachments: names }) }),
         headers: { "Content-Type": "application/json" },
         credentials: "include",
       });
@@ -97,8 +83,9 @@ const GrievanceForm = () => {
         const result = await response.json().catch(() => ({}));
         setError(result.error || "The grievance could not be filed. Check the details and try again.");
       }
-    } catch {
-      setError("Could not reach the server. Try again in a moment.");
+    } catch (err) {
+      if (err.status === 401) return navigate("/login");
+      setError(err.message || "Could not reach the server. Try again in a moment.");
     } finally {
       setSubmitting(false);
     }
@@ -149,11 +136,11 @@ const GrievanceForm = () => {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <form onSubmit={handleSubmit} className="card space-y-6 p-6 sm:p-8">
+        <form onSubmit={handleSubmit} className="card min-w-0 space-y-6 p-6 sm:p-8">
           {account?.email && (
             <p className="alert alert-info">
               <Info size={18} className="mt-0.5 flex-none text-peacock-dark" aria-hidden />
-              <span>Filing as <strong>{account.name}</strong> ({account.email}).{" "}
+              <span className="min-w-0 [overflow-wrap:anywhere]">Filing as <strong>{account.name}</strong> ({account.email}).{" "}
                 <button type="button" onClick={logOut} className="cursor-pointer font-semibold text-peacock-dark underline">Not you? Log out</button>
               </span>
             </p>
@@ -196,14 +183,14 @@ const GrievanceForm = () => {
             <span className="label">Supporting document <span className="font-normal text-sub">(optional)</span></span>
             <label htmlFor="grievance-file"
               className="flex cursor-pointer items-center gap-4 rounded-xl border border-dashed border-line-strong bg-canvas/60 px-4 py-4 transition-colors hover:border-peacock hover:bg-peacock-wash">
-              <span className="eyebrow-icon bg-white text-peacock-dark">{file ? <FileText size={20} aria-hidden /> : <UploadCloud size={20} aria-hidden />}</span>
+              <span className="eyebrow-icon bg-white text-peacock-dark">{files.length ? <FileText size={20} aria-hidden /> : <UploadCloud size={20} aria-hidden />}</span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">{file ? file.name : "Choose a PDF"}</span>
-                <span className="block text-sub" style={{ fontSize: "0.85rem" }}>{file ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : "One PDF, up to 4 MB: a receipt, letter or bill"}</span>
+                <span className="block truncate font-semibold">{files.length ? files.map(file => file.name).join(", ") : "Choose PDFs or photos"}</span>
+                <span className="block text-sub" style={{ fontSize: "0.85rem" }}>Up to three receipts, letters or bills. Maximum 4 MB each.</span>
               </span>
               <span className="btn btn-outline py-1.5">Browse</span>
             </label>
-            <input id="grievance-file" type="file" accept="application/pdf" className="sr-only" onChange={(e) => setFile(e.target.files[0])} />
+            <input id="grievance-file" type="file" accept={fileTypes} multiple className="sr-only" onChange={(e) => setFiles(Array.from(e.target.files))} />
           </div>
 
           <div className="flex justify-end border-t border-line pt-6">

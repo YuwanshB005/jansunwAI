@@ -33,7 +33,7 @@ const GrievanceAssistant = ({ grievance }) => {
       endpoint={`/api/analyzer/grievance/${code}/chat`}
       storageKey={`grievance:${grievance.grievanceCode}`}
       title="Ask AI about this grievance"
-      emptyText={grievance.fileName
+      emptyText={grievance.attachments?.length || grievance.fileName
         ? "The assistant has read this grievance and its attached document. Ask what it says, what is missing, or how to respond."
         : "The assistant has read this grievance. Ask what it is about or how to respond. Add PDFs below if you have more documents."}
       placeholder="e.g. What is the citizen asking for?"

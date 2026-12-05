@@ -24,7 +24,7 @@ function Row({ label, children }) {
     return (
         <div className="grid gap-1 border-b border-line py-3 sm:grid-cols-[170px_1fr]">
             <dt className="font-semibold">{label}</dt>
-            <dd className="min-w-0">{children}</dd>
+            <dd className="min-w-0 [overflow-wrap:anywhere]">{children}</dd>
         </div>
     );
 }
@@ -84,16 +84,8 @@ function GrievanceDetail() {
         }
     };
 
-    const showFile = async () => {
-        try {
-            const response = await fetch(`/api/local/download/${encodeURIComponent(grievance.fileName)}`, { credentials: "include" });
-            if (!response.ok) throw new Error();
-            const url = URL.createObjectURL(await response.blob());
-            window.open(url, "_blank");
-        } catch {
-            setNotice({ ok: false, text: "The document could not be opened." });
-        }
-    };
+    const attachments = grievance.attachments?.length ? grievance.attachments
+        : grievance.fileName ? [{ fileName: grievance.fileName, originalName: "View Uploaded Document" }] : [];
 
     const toggleAiResolved = () => update({ aiResolved: !grievance.aiResolved });
 
@@ -146,11 +138,13 @@ function GrievanceDetail() {
                             <Row label="Description"><p className="whitespace-pre-wrap">{grievance.description}</p></Row>
                             {grievance.remarks && <Row label="Remarks">{grievance.remarks}</Row>}
                             <Row label="Document">
-                                {grievance.fileName ? (
-                                    <button type="button" onClick={showFile} className="inline-flex cursor-pointer items-center gap-2 font-semibold text-peacock-dark underline">
-                                        <FileText size={18} aria-hidden /> View Uploaded Document
-                                    </button>
-                                ) : <span className="text-sub">No document uploaded</span>}
+                                {attachments.map(file => (
+                                    <a className="flex items-center gap-2" key={file.fileName} target="_blank" rel="noreferrer"
+                                        href={`/api/local/file/${encodeURIComponent(file.fileName)}`}>
+                                        <FileText size={18} aria-hidden /> {file.originalName}
+                                    </a>
+                                ))}
+                                {!attachments.length && <span className="text-sub">No document uploaded</span>}
                             </Row>
                             <Row label="AI assistance">
                                 <label className="inline-flex cursor-pointer items-center gap-2">
