@@ -57,7 +57,9 @@ router.post("/chat", async (req, res) => {
                 headers: { "Content-Type": "application/json", "x-goog-api-key": key },
                 body: JSON.stringify({
                     systemInstruction: { parts: [{ text: "Explain general steps for filing a grievance in India. "
-                        + "Keep the answer brief, answer in the user's language, and do not invent official contact details." }] },
+                        + "Keep the answer brief and do not invent official contact details. "
+                        + "Reply in the same language and script as the question: English for an English question, "
+                        + "Hindi for a Hindi question." }] },
                     contents: [{ parts: [{ text: question }] }],
                     generationConfig: { maxOutputTokens: 700 },
                 }),

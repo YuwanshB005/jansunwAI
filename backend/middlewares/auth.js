@@ -1,23 +1,12 @@
-const jwt = require('jsonwebtoken');
-const secretkey = process.env.JWT_SECRET;
-if (!secretkey) throw new Error('JWT_SECRET must be set');
+const { getUser } = require('../authservice');
 
 function checkLogin(req, res, next) {
-    try {
-        if (!req.cookies.token) {
-            console.log("No token found");
-            return res.status(401).json({ message: "No authentication token found" });
-        }
-
-        const token = req.cookies.token;
-
-        const user = jwt.verify(token, secretkey);
-        req.user = user;
-        next();
-    } catch (err) {
-        console.error("JWT Verification Error:", err.message);
-        return res.status(401).json({ message: "Authentication failed" });
+    const user = getUser(req.cookies?.token);
+    if (!user) {
+        return res.status(401).json({ message: "Please log in again." });
     }
+    req.user = user;
+    next();
 }
 
 module.exports = { checkLogin };

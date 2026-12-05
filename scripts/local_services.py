@@ -74,8 +74,10 @@ def prepare_dependencies():
     if not SPAM_PYTHON.exists():
         subprocess.run([sys.executable, "-m", "venv", str(SPAM_PYTHON.parents[1])], check=True)
     requirements = ROOT / "scripts" / "requirements-local.txt"
+    # Fingerprint the venv's own interpreter, not whichever python3 runs this launcher.
+    venv_config = SPAM_PYTHON.parents[1] / "pyvenv.cfg"
     install("spam", ROOT, [str(SPAM_PYTHON), "-m", "pip", "install", "--disable-pip-version-check", "-r", str(requirements)],
-            [requirements.read_bytes(), sys.version.encode()], SPAM_PYTHON)
+            [requirements.read_bytes(), venv_config.read_bytes()], SPAM_PYTHON)
 
 
 def read_state():
@@ -91,6 +93,72 @@ def supervisor_is_running(state):
         return False
     result = subprocess.run(["ps", "-ww", "-p", str(pid), "-o", "command="], capture_output=True, text=True)
     return result.returncode == 0 and f"{SCRIPT} serve {token}" in result.stdout
+
+
+def listening_pids(port):
+    result = subprocess.run(["lsof", "-nP", "-t", f"-iTCP:{port}", "-sTCP:LISTEN"], capture_output=True, text=True)
+    return {int(pid) for pid in result.stdout.split()}
+
+
+def describe(pid):
+    command = subprocess.run(["ps", "-ww", "-p", str(pid), "-o", "command="],
+                             capture_output=True, text=True).stdout.strip()
+    cwd_out = subprocess.run(["lsof", "-a", "-p", str(pid), "-d", "cwd", "-Fn"],
+                             capture_output=True, text=True).stdout
+    cwd = next((line[1:] for line in cwd_out.splitlines() if line.startswith("n")), "")
+    return command, cwd
+
+
+def belongs_to_project(command, cwd):
+    root = str(ROOT)
+    return cwd == root or cwd.startswith(root + os.sep) or root in command
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def terminate(pids):
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and any(alive(pid) for pid in pids):
+        time.sleep(0.1)
+    for pid in pids:
+        if alive(pid):
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+
+def free_ports(strict):
+    """Stop leftover JansunwAI processes on the service ports (e.g. a manual `npm run dev`)."""
+    stray, foreign = set(), []
+    for name, (port, _) in SERVICES.items():
+        for pid in listening_pids(port):
+            command, cwd = describe(pid)
+            if belongs_to_project(command, cwd):
+                stray.add(pid)
+            else:
+                foreign.append(f"Port {port} ({name}) is used by another program: PID {pid} {command[:100]}")
+    if stray:
+        print(f"Stopping {len(stray)} leftover JansunwAI process(es) on the service ports.", flush=True)
+        terminate(stray)
+    if foreign:
+        message = "\n".join(foreign)
+        if strict:
+            raise RuntimeError(message + "\nClose it and try again.")
+        print(message, flush=True)
 
 
 def check_ports():
@@ -121,14 +189,10 @@ def print_urls():
 
 
 def start():
-    state = read_state()
-    if supervisor_is_running(state):
-        if not ready():
-            raise RuntimeError("JansunwAI is still starting or a service is unavailable. Check the local logs.")
-        print("JansunwAI is already running.")
-        print_urls()
-        return
-    STATE.unlink(missing_ok=True)
+    if supervisor_is_running(read_state()):
+        print("JansunwAI is already running; restarting it.", flush=True)
+    stop(quiet=True)
+    free_ports(strict=True)
     check_ports()
     prepare_settings()
     prepare_dependencies()
@@ -139,8 +203,9 @@ def start():
             stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
         )
     STATE.write_text(json.dumps({"pid": child.pid, "token": token}))
+    print("Starting backend, spam checker, citizen app and admin app…", flush=True)
     try:
-        deadline = time.monotonic() + 60
+        deadline = time.monotonic() + 120
         while child.poll() is None and time.monotonic() < deadline:
             if ready():
                 print("JansunwAI is running.")
@@ -155,20 +220,18 @@ def start():
 
 def stop(quiet=False):
     state = read_state()
-    if not supervisor_is_running(state):
-        STATE.unlink(missing_ok=True)
-        if not quiet:
-            print("JansunwAI is stopped.")
-        return
-    os.kill(state["pid"], signal.SIGTERM)
-    deadline = time.monotonic() + 12
-    while supervisor_is_running(state) and time.monotonic() < deadline:
-        time.sleep(0.2)
-    if supervisor_is_running(state):
-        raise RuntimeError(f"The supervisor did not exit. See {RUN / 'supervisor.log'}.")
+    was_running = supervisor_is_running(state)
+    if was_running:
+        os.kill(state["pid"], signal.SIGTERM)
+        deadline = time.monotonic() + 12
+        while supervisor_is_running(state) and time.monotonic() < deadline:
+            time.sleep(0.2)
+        if supervisor_is_running(state):
+            os.kill(state["pid"], signal.SIGKILL)
     STATE.unlink(missing_ok=True)
     if not quiet:
-        print("JansunwAI stopped.")
+        free_ports(strict=False)
+        print("JansunwAI stopped." if was_running else "JansunwAI is stopped.")
 
 
 def service_commands():
@@ -213,18 +276,37 @@ def serve():
 
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)
-    children = {}
+    commands = service_commands()
+    children, crashes = {}, {name: [] for name in commands}
+
+    def launch(name, mode):
+        cwd, command, env = commands[name]
+        with (RUN / f"{name}.log").open(mode) as log:
+            children[name] = subprocess.Popen(command, cwd=cwd, env={**os.environ, **env},
+                                              stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+
     try:
-        for name, (cwd, command, env) in service_commands().items():
+        for name in commands:
             if stopping:
                 break
-            with (RUN / f"{name}.log").open("w") as log:
-                children[name] = subprocess.Popen(command, cwd=cwd, env={**os.environ, **env},
-                                                  stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+            launch(name, "w")
         while not stopping:
-            for name, child in children.items():
-                if child.poll() is not None:
-                    raise RuntimeError(f"{name} exited with status {child.returncode}. See {name}.log.")
+            for name, child in list(children.items()):
+                if child.poll() is None:
+                    continue
+                # A crash (e.g. a MongoDB blip) restarts that service; repeated crashes stop the stack.
+                now = time.monotonic()
+                crashes[name] = [t for t in crashes[name] if now - t < 120] + [now]
+                if len(crashes[name]) > 5:
+                    raise RuntimeError(f"{name} keeps exiting (status {child.returncode}). See {name}.log.")
+                print(f"{name} exited with status {child.returncode}; restarting.", flush=True)
+                try:
+                    os.killpg(child.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                time.sleep(2)
+                if not stopping:
+                    launch(name, "a")
             time.sleep(0.2)
     finally:
         finish_children(children)

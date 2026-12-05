@@ -1,127 +1,146 @@
 const express = require('express');
-const router = express.Router();
-const User = require('../models/user');
 const bcrypt = require('bcryptjs');
-const { setUser, getUser } = require('../authservice');
+const mongoose = require('mongoose');
+const User = require('../models/user');
+const { setUser, getUser, toSafeUser, SESSION_MS } = require('../authservice');
 const { checkLogin } = require('../middlewares/auth');
+const asyncHandler = require('../utils/async-handler');
 
+const router = express.Router();
 
+// The citizen app reads this cookie from JavaScript to decide whether the user
+// is logged in, so it cannot be HttpOnly until the frontend changes.
+const cookieOptions = { httpOnly: false, secure: true, sameSite: "None", path: "/" };
 
-router.post('/signup', async (req, res)=>{
-    const hashPassword = bcrypt.hashSync(req.body.password, 10);
-    const user = await User.create
-       ({ name: req.body.name,
-        email: req.body.email,
-        password: hashPassword,
-        gender: req.body.gender,
-        phone: req.body.phone,
-        address: req.body.address,
-        city: req.body.city,
-        state: req.body.state,
-        pincode: req.body.pincode
-    });
-        // console.log(user);
+const SIGNUP_FIELDS = ["name", "email", "password", "gender", "phone", "address", "city", "state", "pincode"];
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE = /^\+?\d{7,15}$/;
+const PINCODE = /^\d{6}$/;
 
-        user.save().then((data)=>{
-           return res.status(200).json(data);
-        }).catch((error)=>{
-           return res.status(400).json(error);
-        });
-})
+// Accepts plain strings and numbers only, so objects such as {"$ne": null}
+// can never reach a MongoDB query.
+function text(value) {
+    if (typeof value === "string") return value.trim();
+    if (typeof value === "number" && Number.isFinite(value)) return String(value);
+    return "";
+}
 
-router.post('/login', async (req, res)=>{
-    const email = req.body.email;
-    const user = await User.findOne({email});
-    if(!user){
-        return res.status(404).json({message: "User not found"});
+function issueSession(res, user) {
+    const token = setUser(user);
+    res.cookie("token", token, { ...cookieOptions, maxAge: SESSION_MS });
+    return token;
+}
+
+router.post('/signup', asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    const fields = Object.fromEntries(SIGNUP_FIELDS.map((field) => [field, text(body[field])]));
+    fields.email = fields.email.toLowerCase();
+    fields.password = typeof body.password === "string" ? body.password : "";
+
+    const missing = SIGNUP_FIELDS.filter((field) => !fields[field] || fields[field] === "choose");
+    if (missing.length) {
+        return res.status(422).json({ message: `Fill in: ${missing.join(", ")}.`, fields: missing });
     }
-    const validPassword = bcrypt.compareSync(req.body.password, user.password);
-    if(!validPassword){
-        return res.json({message: "Invalid Password"});
+    const invalid = [
+        !EMAIL.test(fields.email) && "email",
+        !PHONE.test(fields.phone.replace(/[\s-]/g, "")) && "phone",
+        !PINCODE.test(fields.pincode) && "pincode",
+    ].filter(Boolean);
+    if (invalid.length) {
+        return res.status(422).json({ message: `Check: ${invalid.join(", ")}.`, fields: invalid });
     }
-    const token =  setUser(user);
-    res.cookie("token", token, {
-        httpOnly: false, // Prevents frontend JavaScript access
-        secure: true,  // Must be true in production (HTTPS)
-        sameSite: "None", // Required for cross-origin requests
-        path: "/", // Ensure it's accessible site-wide
-        maxAge: 2 * 60 * 60 * 1000, // 2 hours in milliseconds
-    });
-    
-    
-    return res.status(200).json({token});
-})
 
-router.get('/token/:token', async (req, res)=>{
-    const token = req.params.token;
-    const user = getUser(token);
-    // console.log(user.user);
-    return res.json(user.user);
-})
-
-router.get("/logout", async (req, res)=>{
-    res.clearCookie("token", {
-        httpOnly: true, // Ensure this matches your original cookie settings
-        secure: true,
-        sameSite: "None",
-        path: "/"
-    });
-    res.status(200).json({ message: "Logged out successfully" });
-})
-
-router.put("/profileUpdate", checkLogin, async (req, res) => {
     try {
-        // Extract user ID from token (checkLogin middleware sets `req.user`)
-        const userId = req.user.user._id;
-
-        // Extract profile update data from request body
-        const { name, gender, state, district, pincode, address, mobile } = req.body;
-
-        // Find the user and update details
-        const updatedUser = await User.findByIdAndUpdate(
-            userId, 
-            { name, gender, state, district, pincode, address, phone: mobile }, // Update fields
-            { new: true, runValidators: true } // Return updated user & validate data
-        );
-
-        if (!updatedUser) {
-            console.log("User not found!");
-            return res.status(404).json({ message: "User not found" });
-        }
-        const token =  setUser(updatedUser);
-    res.cookie("token", token, {
-        httpOnly: false, // Security: prevents frontend JavaScript access
-        secure: true, // Must be true in production with HTTPS
-        sameSite: "None", // Required for cross-origin requests
-        path: "/", // Ensure it's accessible site-wide
-    });
-
-        console.log("Updated User:", updatedUser);
-        return res.status(200).json({
-            message: "Profile updated successfully",
-            user: updatedUser
+        const user = await User.create({
+            ...fields,
+            phone: Number(fields.phone.replace(/[\s+-]/g, "")),
+            pincode: Number(fields.pincode),
+            password: await bcrypt.hash(fields.password, 10),
         });
-
+        return res.status(200).json(toSafeUser(user));
     } catch (error) {
-        console.error("Error updating profile:", error);
-        return res.status(500).json({ message: "Server error", error });
+        if (error?.code === 11000) {
+            // The signup page shows "User already exists" for a 400.
+            return res.status(400).json({ message: "User already exists" });
+        }
+        if (error instanceof mongoose.Error.ValidationError) {
+            return res.status(422).json({ message: "Check the signup details.", fields: Object.keys(error.errors) });
+        }
+        throw error;
     }
+}));
+
+router.post('/login', asyncHandler(async (req, res) => {
+    const email = text(req.body?.email).toLowerCase();
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
+    if (!email || !password) {
+        return res.status(400).json({ message: "Enter your email and password." });
+    }
+    const user = await User.findOne({ email });
+    if (!user) {
+        return res.status(404).json({ message: "User not found" });
+    }
+    if (!(await bcrypt.compare(password, user.password))) {
+        // Must not be 200: the login page treats any 200 as a successful login.
+        return res.status(401).json({ message: "Invalid password" });
+    }
+    const token = issueSession(res, user);
+    return res.status(200).json({ token });
+}));
+
+// The citizen app's Account page passes the token in the URL; keep the route
+// but answer from the database, never from the (possibly stale) token.
+router.get('/token/:token', asyncHandler(async (req, res) => {
+    const session = getUser(req.params.token);
+    if (!session) return res.status(401).json({ message: "Please log in again." });
+    const user = await User.findById(session.user._id);
+    if (!user) return res.status(404).json({ message: "User not found" });
+    return res.json(toSafeUser(user));
+}));
+
+router.get("/logout", (_req, res) => {
+    res.clearCookie("token", cookieOptions);
+    res.status(200).json({ message: "Logged out successfully" });
 });
 
-
-
-router.get("/username", checkLogin, async (req, res)=>{
-    const user = req.user.user;
-    // console.log("hi"+user);
-    if(!user){
-        return res.json({message: "User not found"});
+router.put("/profileUpdate", checkLogin, asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    // Blank fields mean "leave unchanged": the profile form starts empty.
+    const candidates = {
+        name: text(body.name),
+        gender: text(body.gender),
+        state: text(body.state),
+        city: text(body.district) || text(body.city),
+        address: text(body.address),
+        pincode: text(body.pincode),
+        phone: text(body.mobile).replace(/[\s-]/g, ""),
+    };
+    const updates = Object.fromEntries(Object.entries(candidates).filter(([, value]) => value));
+    if (!Object.keys(updates).length) {
+        return res.status(400).json({ message: "Enter at least one detail to update." });
     }
-    return res.json(user);
-})
+    if (updates.pincode && !PINCODE.test(updates.pincode)) {
+        return res.status(422).json({ message: "Pincode must be 6 digits.", fields: ["pincode"] });
+    }
+    if (updates.phone && !PHONE.test(updates.phone)) {
+        return res.status(422).json({ message: "Enter a valid mobile number.", fields: ["mobile"] });
+    }
+    if (updates.pincode) updates.pincode = Number(updates.pincode);
+    if (updates.phone) updates.phone = Number(updates.phone.replace("+", ""));
 
-router.get('/allusers/contact', async (req, res)=>{
-    const users = await User.find({});
-    return res.json(users);
-})
+    const updatedUser = await User.findByIdAndUpdate(req.user.user._id, { $set: updates },
+        { new: true, runValidators: true });
+    if (!updatedUser) {
+        return res.status(404).json({ message: "User not found" });
+    }
+    issueSession(res, updatedUser);
+    return res.status(200).json({ message: "Profile updated successfully", user: toSafeUser(updatedUser) });
+}));
+
+router.get("/username", checkLogin, asyncHandler(async (req, res) => {
+    const user = await User.findById(req.user.user._id);
+    if (!user) return res.status(404).json({ message: "User not found" });
+    return res.json(toSafeUser(user));
+}));
 
 module.exports = router;

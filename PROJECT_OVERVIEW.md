@@ -18,8 +18,13 @@ Use Node.js 22 and Python 3.11, then run these from the project folder.
 Express API on port 5050, and spam checker on port 8000. It reads the Atlas,
 Gemini, and AssemblyAI settings from the ignored `.env.local` file and
 generates a JWT signing secret if needed. Logs are in `.local-run/`.
-`kill.sh` stops the four local services and their subprocesses. Atlas runs
-separately.
+Running `start.sh` again restarts the whole stack, first stopping leftover
+project processes on those ports (such as a manual `npm run dev`). A service
+that crashes is restarted automatically. `kill.sh` stops the four local
+services, their subprocesses and any such leftovers. Atlas runs separately.
+
+Run the backend tests with `cd backend && npm test`. They start a throwaway
+local `mongod` (never the Atlas database) and skip if `mongod` is not installed.
 
 **Original assessment:** I reviewed the code and built both React apps successfully on
 26 November 2026. I did not verify an end-to-end flow with MongoDB, AI providers,
