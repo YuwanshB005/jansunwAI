@@ -93,7 +93,23 @@ router.post('/login', asyncHandler(async (req, res) => {
     return res.status(200).json({ user: toSafeUser(user) });
 }));
 
-router.put('/password', checkLogin, asyncHandler(async (req, res) => {
+// One-click login to the shared demo citizen.
+router.post('/demo', asyncHandler(async (_req, res) => {
+    const user = await User.findOne({ demo: true });
+    if (!user) return res.status(404).json({ message: "The demo isn't set up yet." });
+    issueSession(res, user);
+    return res.json({ user: toSafeUser(user) });
+}));
+
+// The shared demo account stays usable for everyone.
+function refuseDemo(req, res, next) {
+    if (req.user.user.demo) {
+        return res.status(403).json({ message: "Changing the demo account is turned off. Sign up to try this." });
+    }
+    next();
+}
+
+router.put('/password', checkLogin, refuseDemo, asyncHandler(async (req, res) => {
     const currentPassword = typeof req.body?.currentPassword === "string" ? req.body.currentPassword : "";
     const newPassword = typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
     if (!currentPassword || !newPassword) {
@@ -127,7 +143,7 @@ router.get("/logout", (_req, res) => {
     res.status(200).json({ message: "Logged out successfully" });
 });
 
-router.put("/profileUpdate", checkLogin, asyncHandler(async (req, res) => {
+router.put("/profileUpdate", checkLogin, refuseDemo, asyncHandler(async (req, res) => {
     const body = req.body || {};
     // Blank fields mean "leave unchanged": the profile form starts empty.
     const candidates = {

@@ -8,7 +8,14 @@ const Header = ({ staff, onMenu }) => (
       <button type="button" onClick={onMenu} aria-label="Open menu" className="btn btn-ghost -ml-2 lg:hidden"><Menu size={20} aria-hidden /></button>
       <div className="min-w-0 flex-1">
         <p className="text-sub" style={{ fontSize: "0.78rem" }}>Department</p>
-        <p className="truncate font-bold leading-tight">{staff.departmentName}</p>
+        <p className="flex items-center gap-2 font-bold leading-tight">
+          <span className="truncate">{staff.departmentName}</span>
+          {staff.demo && (
+            <span className="flex-none rounded-full bg-marigold-wash px-2 py-0.5 font-semibold text-warn" style={{ fontSize: "0.72rem" }}>
+              Demo account
+            </span>
+          )}
+        </p>
       </div>
       <div className="hidden text-right sm:block">
         <p className="font-semibold leading-tight" style={{ fontSize: "0.92rem" }}>{staff.name}</p>

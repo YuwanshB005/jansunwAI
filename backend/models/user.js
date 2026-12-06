@@ -16,6 +16,9 @@ const userSchema = new mongoose.Schema({
         type : String,
         required : true,
     },
+    // The shared demo citizen (npm run seed-demo). It logs in with one click
+    // and cannot change its password or profile.
+    demo: { type: Boolean, default: false },
     gender:{
         type : String,
         required : true,

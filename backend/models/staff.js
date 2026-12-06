@@ -10,6 +10,9 @@ const staffSchema = new mongoose.Schema({
     password: { type: String, required: true },
     department: { type: String, required: true, enum: [...DEPARTMENT_KEYS, "all"] },
     active: { type: Boolean, default: true },
+    // The shared demo officer (npm run seed-demo): any department, but no
+    // staff management or contact messages.
+    demo: { type: Boolean, default: false },
 }, { timestamps: true });
 
 module.exports = mongoose.model("Staff", staffSchema);

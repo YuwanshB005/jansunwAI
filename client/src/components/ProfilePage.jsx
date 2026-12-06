@@ -10,7 +10,7 @@ const EMPTY = { name: "", gender: "", state: "", district: "", pincode: "", addr
 
 const ProfilePage = () => {
   const navigate = useNavigate();
-  const { refresh } = useSession();
+  const { user, refresh } = useSession();
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -75,6 +75,7 @@ const ProfilePage = () => {
     <div className="max-w-3xl">
       <PageHeader icon={UserPen} title="Edit profile" lede="Keep your contact details and address up to date." />
       <form className="card space-y-6 p-6 sm:p-8" onSubmit={handleSaveProfile}>
+        {user?.demo && <p className="alert alert-info">This is the shared demo account, so its profile can&apos;t be changed. Sign up to try editing your own.</p>}
         {error && <p role="alert" className="alert alert-error"><AlertCircle size={18} className="mt-0.5 flex-none text-bad" aria-hidden />{error}</p>}
         <div className="grid gap-5 sm:grid-cols-2">
           {input("name", "Full name", { required: true, autoComplete: "name" })}
@@ -95,7 +96,7 @@ const ProfilePage = () => {
         </div>
         <div className="flex justify-end gap-3 border-t border-line pt-6">
           <button type="button" className="btn btn-outline" onClick={() => navigate("/account/details")}>Cancel</button>
-          <button type="submit" disabled={saving} className="btn btn-primary">{saving ? "Saving…" : "Save profile"}</button>
+          <button type="submit" disabled={saving || user?.demo} className="btn btn-primary">{saving ? "Saving…" : "Save profile"}</button>
         </div>
       </form>
     </div>

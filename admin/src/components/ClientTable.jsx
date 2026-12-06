@@ -7,6 +7,15 @@ import FilterTabs from "./FilterTabs";
 import { useUnread } from "../../../shared/Conversation";
 
 const ENTRIES_PER_PAGE = 5;
+const URGENCY_STYLE = { high: "bg-bad-wash text-bad", medium: "bg-warn-wash text-warn", low: "bg-idle-wash text-idle" };
+
+function Tag({ className, children }) {
+    return (
+        <span className={`rounded px-2 py-0.5 font-semibold whitespace-nowrap ${className}`} style={{ fontSize: "0.8rem" }}>
+            {children}
+        </span>
+    );
+}
 
 // The PDF libraries are large, so they load only when a report is downloaded.
 async function generatePDF(grievance) {
@@ -55,7 +64,7 @@ const ClientTable = ({ grievances }) => {
                 <table className="table">
                     <thead className="bg-white">
                         <tr>
-                            {["Registration number", "Complainant", "Problem", "Filed", "Status", "Urgency", "Unread", "AI used", ""].map((header) => (
+                            {["Registration number", "Complainant", "Problem", "Filed", "Status", ""].map((header) => (
                                 <th key={header || "actions"} scope="col">{header || <span className="sr-only">Actions</span>}</th>
                             ))}
                         </tr>
@@ -70,12 +79,17 @@ const ClientTable = ({ grievances }) => {
                                             onClick={(e) => e.stopPropagation()}>
                                             {client.grievanceCode}
                                         </Link>
+                                        {unread[client.grievanceCode] > 0 && (
+                                            <Tag className="mt-1.5 block w-fit bg-peacock-wash text-peacock-dark">
+                                                {unread[client.grievanceCode]} unread
+                                            </Tag>
+                                        )}
                                     </td>
                                     <td>
                                         <span className="block font-semibold">{client.complainantName}</span>
-                                        <span className="block text-sub" style={{ fontSize: "0.9rem" }}>{client.complainantEmail}</span>
+                                        <span className="block text-sub [overflow-wrap:anywhere]" style={{ fontSize: "0.9rem" }}>{client.complainantEmail}</span>
                                     </td>
-                                    <td className="min-w-64">
+                                    <td className="min-w-56">
                                         {client.category && (
                                             <span className="block font-semibold">{client.category}{client.subcategory ? ` › ${client.subcategory}` : ""}</span>
                                         )}
@@ -87,28 +101,27 @@ const ClientTable = ({ grievances }) => {
                                     <td>
                                         <div className="flex flex-col items-start gap-1">
                                             <StatusTag status={client.currentStatus} />
-                                            {client.isSpam && (
-                                                <span className="rounded border border-warn/40 px-2 py-0.5 font-semibold whitespace-nowrap text-warn" style={{ fontSize: "0.85rem" }}>
-                                                    Possible spam
-                                                </span>
+                                            {client.isSpam && <Tag className="border border-warn/40 text-warn">Possible spam</Tag>}
+                                            {client.urgency && (
+                                                <Tag className={URGENCY_STYLE[client.urgency] || URGENCY_STYLE.low}>
+                                                    {client.urgency[0].toUpperCase() + client.urgency.slice(1)} urgency
+                                                </Tag>
                                             )}
+                                            {client.aiResolved && <Tag className="bg-idle-wash text-idle">AI assisted</Tag>}
                                         </div>
                                     </td>
-                                    <td>{client.urgency || "Unassessed"}</td>
-                                    <td>{unread[client.grievanceCode] || 0}</td>
-                                    <td>{client.aiResolved ? "Yes" : "No"}</td>
                                     <td>
-                                        <button type="button" className="btn btn-ghost py-1.5 whitespace-nowrap"
+                                        <button type="button" className="btn btn-ghost px-2 py-1.5" title="Download PDF report"
                                             onClick={(e) => { e.stopPropagation(); generatePDF(client); }}
                                             aria-label={`Download PDF report for ${client.grievanceCode}`}>
-                                            <Download size={17} aria-hidden /> PDF
+                                            <Download size={17} aria-hidden />
                                         </button>
                                     </td>
                                 </tr>
                             ))
                         ) : (
                             <tr>
-                                <td colSpan="9" className="py-10 text-center text-sub">No grievances found</td>
+                                <td colSpan="6" className="py-10 text-center text-sub">No grievances found</td>
                             </tr>
                         )}
                     </tbody>

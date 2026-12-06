@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AlertCircle, CheckCircle2, Eye, EyeOff, KeyRound } from "lucide-react";
 import PageHeader from "../ui/PageHeader";
+import { useSession } from "../app/session";
 
 const MIN_PASSWORD = 8;
 
@@ -22,6 +23,7 @@ function PasswordField({ id, label, hint, value, onChange, visible, onToggle, au
 }
 
 const ChangePassword = () => {
+  const { user } = useSession();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -72,6 +74,7 @@ const ChangePassword = () => {
     <div className="max-w-xl">
       <PageHeader icon={KeyRound} title="Change password" lede="Use at least 8 characters. You stay logged in after changing it." />
       <form onSubmit={handleSubmit} className="card space-y-5 p-6 sm:p-8">
+        {user?.demo && <p className="alert alert-info">This is the shared demo account, so its password can&apos;t be changed. Sign up to try it on your own account.</p>}
         {errorMessage && <p role="alert" className="alert alert-error"><AlertCircle size={18} className="mt-0.5 flex-none text-bad" aria-hidden />{errorMessage}</p>}
         {done && <p role="status" className="alert alert-success"><CheckCircle2 size={18} className="mt-0.5 flex-none text-ok" aria-hidden />Password changed. Use the new one next time you log in.</p>}
         <PasswordField id="current-password" label="Current password" value={currentPassword} onChange={setCurrentPassword}
@@ -81,7 +84,7 @@ const ChangePassword = () => {
         <PasswordField id="confirm-password" label="Confirm new password" value={confirmPassword} onChange={setConfirmPassword}
           visible={visible.confirm} onToggle={() => toggle("confirm")} autoComplete="new-password" />
         <div className="flex justify-end border-t border-line pt-5">
-          <button type="submit" disabled={saving} className="btn btn-primary">{saving ? "Changing password…" : "Change password"}</button>
+          <button type="submit" disabled={saving || user?.demo} className="btn btn-primary">{saving ? "Changing password…" : "Change password"}</button>
         </div>
       </form>
     </div>

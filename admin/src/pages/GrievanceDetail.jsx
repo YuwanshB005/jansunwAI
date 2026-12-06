@@ -142,7 +142,7 @@ function GrievanceDetail() {
                             )}
                             <Row label="Description"><p className="whitespace-pre-wrap">{grievance.description}</p></Row>
                             {grievance.remarks && <Row label="Remarks">{grievance.remarks}</Row>}
-                            {grievance.urgency && <Row label="Urgency">{grievance.urgency} · {grievance.urgencyReason}</Row>}
+                            {grievance.urgency && <Row label="Urgency">{[grievance.urgency, grievance.urgencyReason].filter(Boolean).join(" · ")}</Row>}
                             {grievance.originalDescription && <Row label="Original description">{grievance.originalDescription}</Row>}
                             <Row label="Document">
                                 {attachments.map(file => (

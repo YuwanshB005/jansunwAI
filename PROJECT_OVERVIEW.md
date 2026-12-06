@@ -29,6 +29,19 @@ who can review any department and manage other staff from the admin app:
 cd backend && npm run create-staff -- --email officer@example.gov.in --name "A. Officer" --department all
 ```
 
+### Demo accounts
+
+`npm run seed-demo` (in `backend/`) creates a shared demo citizen, a demo
+officer and 46 fictional grievances across all eight departments. It removes
+and recreates only `@demo.jansunwai.test` records, so it is safe to run again,
+including against the production database after deploying. The citizen login
+page then offers **Explore with the demo account**, and the officer login page
+**Open the demo** with a department picker. Demo accounts have random,
+unusable passwords; they cannot change their password or profile, and the demo
+officer cannot manage staff or read contact messages. The demo officer sees
+every grievance in the chosen department, so keep real test data out of a
+database that has the demo turned on.
+
 ## Tests and checks
 
 | Package | Commands |

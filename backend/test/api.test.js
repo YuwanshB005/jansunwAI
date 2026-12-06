@@ -839,6 +839,43 @@ describe("Jansunwai backend", { skip: !hasMongod && "mongod is not installed and
         });
     });
 
+    describe("demo accounts", () => {
+        test("there is no demo login until the demo is seeded", async () => {
+            assert.equal((await call("POST", "/user/demo", { body: {} })).status, 404);
+            assert.equal((await call("POST", "/staff/demo", { body: { department: "posts" } })).status, 404);
+        });
+
+        test("the demo citizen logs in with one click but cannot change the shared account", async () => {
+            const User = require("../models/user");
+            await User.create({ ...citizen, email: "citizen@demo.jansunwai.test", name: "Demo Citizen", password: "x", demo: true });
+            const login = await call("POST", "/user/demo", { body: {} });
+            assert.equal(login.status, 200);
+            const demo = cookieFrom(login);
+            assert.equal((await call("GET", "/user/username", { cookie: demo })).json.email, "citizen@demo.jansunwai.test");
+            const password = await call("PUT", "/user/password", { cookie: demo, body: { currentPassword: "x", newPassword: "a brand new password" } });
+            assert.equal(password.status, 403);
+            assert.equal((await call("PUT", "/user/profileUpdate", { cookie: demo, body: { name: "Changed" } })).status, 403);
+            assert.equal((await call("GET", "/grievance", { cookie: demo })).status, 200, "everything else works");
+        });
+
+        test("the demo officer picks any department but cannot manage staff or read contact messages", async () => {
+            const Staff = require("../models/staff");
+            await Staff.create({ name: "Demo Officer", email: "officer@demo.jansunwai.test", password: "x", department: "all", demo: true });
+            const bad = await call("POST", "/staff/demo", { body: { department: "nowhere" } });
+            assert.equal(bad.status, 400);
+            const login = await call("POST", "/staff/demo", { body: { department: "health_welfare" } });
+            assert.equal(login.status, 200);
+            const demo = cookieFrom(login, "staff_token");
+            const me = (await call("GET", "/staff/me", { staff: demo })).json;
+            assert.equal(me.departmentName, "Health & Family Welfare");
+            assert.equal(me.demo, true);
+            assert.equal(me.canManageStaff, false);
+            assert.equal((await call("GET", "/staff", { staff: demo })).status, 403);
+            assert.equal((await call("GET", "/contact", { staff: demo })).status, 403);
+            assert.equal((await call("GET", "/grievance/allGrievances", { staff: demo })).status, 200);
+        });
+    });
+
     describe("errors", () => {
         test("malformed JSON gets a JSON 400 instead of an HTML error page", async () => {
             const response = await call("POST", "/user/login",

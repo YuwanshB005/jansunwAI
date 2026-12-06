@@ -50,10 +50,22 @@ router.post("/login", asyncHandler(async (req, res) => {
     return res.json({ name: staff.name, email: staff.email, department, departmentName: DEPARTMENTS[department] });
 }));
 
+// One-click login to the shared demo officer, for any department.
+router.post("/demo", asyncHandler(async (req, res) => {
+    const department = text(req.body?.department) || "posts";
+    if (!DEPARTMENTS[department]) {
+        return res.status(400).json({ message: "Choose a department from the list." });
+    }
+    const staff = await Staff.findOne({ demo: true, active: true });
+    if (!staff) return res.status(404).json({ message: "The demo isn't set up yet." });
+    res.cookie("staff_token", setStaff(staff, department), { ...cookieOptions, maxAge: STAFF_SESSION_MS });
+    return res.json({ name: staff.name, email: staff.email, department, departmentName: DEPARTMENTS[department] });
+}));
+
 router.get("/me", checkStaff, (req, res) => {
     const { department, departmentName } = req.staff;
-    const { name, email } = req.staffAccount;
-    res.json({ name, email, department, departmentName, canManageStaff: req.staffAccount.department === "all" });
+    const { name, email, demo = false } = req.staffAccount;
+    res.json({ name, email, department, departmentName, demo, canManageStaff: req.staffAccount.department === "all" && !demo });
 });
 
 function logout(_req, res) {

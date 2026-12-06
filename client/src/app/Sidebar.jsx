@@ -61,7 +61,10 @@ export default function Sidebar({ onSearch, onSignOut }) {
           <div className="flex items-center gap-3 rounded-lg px-2 py-1.5">
             <Avatar name={user.name} />
             <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold" style={{ fontSize: "0.9rem" }}>{user.name}</p>
+              <p className="flex items-center gap-2 font-semibold" style={{ fontSize: "0.9rem" }}>
+                <span className="truncate">{user.name}</span>
+                {user.demo && <span className="flex-none rounded-full bg-marigold/20 px-1.5 text-marigold" style={{ fontSize: "0.68rem" }}>Demo</span>}
+              </p>
               <p className="truncate text-mute-on-night" style={{ fontSize: "0.8rem" }}>{user.email}</p>
             </div>
             <button type="button" onClick={onSignOut} aria-label="Sign out" title="Sign out"

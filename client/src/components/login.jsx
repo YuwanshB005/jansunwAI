@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { AlertCircle } from "lucide-react";
 import toast from "react-hot-toast";
 import AuthLayout from "../app/AuthLayout";
+import DemoButton from "../ui/DemoButton";
 import { useSession } from "../app/session";
 import { clearChat } from "../utilities/chat-storage";
 
@@ -59,6 +60,11 @@ export default function LoginForm() {
         </div>
         <button type="submit" className="btn btn-primary w-full py-3" disabled={busy}>{busy ? "Logging in…" : "Log in"}</button>
       </form>
+      <div className="my-6 flex items-center gap-3 text-sub" style={{ fontSize: "0.85rem" }}>
+        <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
+      </div>
+      <DemoButton />
+      <p className="mt-2 text-center text-sub" style={{ fontSize: "0.82rem" }}>A shared account with sample grievances. No sign-up needed.</p>
     </AuthLayout>
   );
 }

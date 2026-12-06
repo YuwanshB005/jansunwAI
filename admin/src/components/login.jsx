@@ -21,6 +21,7 @@ const Login = () => {
   const [department, setDepartment] = useState("");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [demoDepartment, setDemoDepartment] = useState("posts");
   const navigate = useNavigate();
 
   const handleLogin = async (e) => {
@@ -43,6 +44,28 @@ const Login = () => {
       navigate("/clients");
     } catch {
       setError("Could not reach the server. Try again in a moment.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // One click into the shared demo officer for the chosen department.
+  const startDemo = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      const response = await fetch("/api/local/staff/demo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ department: demoDepartment }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "The demo is unavailable right now.");
+      clearStaffChats();
+      navigate("/clients");
+    } catch (failure) {
+      setError(failure.message);
     } finally {
       setBusy(false);
     }
@@ -100,6 +123,21 @@ const Login = () => {
             </div>
             <button type="submit" disabled={busy} className="btn btn-primary w-full py-3">{busy ? "Logging in…" : "Log in"}</button>
           </form>
+
+          <div className="my-6 flex items-center gap-3 text-sub" style={{ fontSize: "0.85rem" }}>
+            <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
+          </div>
+          <section aria-labelledby="demo-heading" className="rounded-xl border border-line bg-canvas/60 p-4">
+            <h2 id="demo-heading" className="font-bold">Explore as a demo officer</h2>
+            <p className="mt-1 text-sub" style={{ fontSize: "0.88rem" }}>A shared account with sample grievances, conversations and resolved cases.</p>
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+              <label htmlFor="demo-department" className="sr-only">Demo department</label>
+              <select id="demo-department" className="field" value={demoDepartment} onChange={(e) => setDemoDepartment(e.target.value)}>
+                {DEPARTMENTS.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+              </select>
+              <button type="button" className="btn btn-outline flex-none" disabled={busy} onClick={startDemo}>Open the demo</button>
+            </div>
+          </section>
         </div>
       </section>
     </div>

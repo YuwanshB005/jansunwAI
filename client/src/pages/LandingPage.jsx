@@ -5,6 +5,7 @@ import { DEPARTMENTS, fileLink } from "../ui/departments";
 import StatusTag from "../ui/StatusTag";
 import { CLOSED_STATUSES } from "../ui/statuses";
 import { useSession } from "../app/session";
+import DemoButton from "../ui/DemoButton";
 
 const STEPS = ["Filed", "Under review", "Investigation", "Resolved"];
 const STEP_OF = { "Complaint Filed": 0, "Under Review": 1, "Investigation": 2, "Resolution Provided": 3, "Resolved": 3 };
@@ -194,6 +195,20 @@ const JOURNEY = [
   { icon: Check, title: "Get an answer", text: "It closes with a resolution, and you see the outcome." },
 ];
 
+// Logged-out visitors can look around with the shared demo account.
+function DemoInvite() {
+  const { user } = useSession();
+  if (user !== null) return null;
+  return (
+    <div className="mt-4 text-mute-on-night" style={{ fontSize: "0.92rem" }}>
+      Just looking?{" "}
+      <DemoButton className="cursor-pointer font-semibold text-peacock-bright underline decoration-2 underline-offset-4 hover:text-white">
+        Explore the demo account
+      </DemoButton>
+    </div>
+  );
+}
+
 const LandingPage = () => (
   <div className="space-y-16">
     <section className="on-night relative overflow-hidden rounded-[28px] bg-night px-6 py-12 text-white sm:px-10 lg:px-14 lg:py-16">
@@ -222,6 +237,7 @@ const LandingPage = () => (
             <Link to="/file" className="btn btn-primary px-5 py-3 text-[1rem]">File a grievance <ArrowRight size={17} aria-hidden /></Link>
             <Link to="/track" className="btn btn-ghost-night px-5 py-3 text-[1rem]"><Radar size={17} aria-hidden /> Track one</Link>
           </div>
+          <DemoInvite />
           <ul className="mt-10 grid gap-4 text-mute-on-night sm:grid-cols-3" style={{ fontSize: "0.88rem" }}>
             <li className="flex items-center gap-2"><Building2 size={17} className="text-peacock-bright" aria-hidden /> 8 departments</li>
             <li className="flex items-center gap-2"><Languages size={17} className="text-peacock-bright" aria-hidden /> English and Hindi</li>
