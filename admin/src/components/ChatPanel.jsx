@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Bot } from "lucide-react";
+import Listen from "../../../shared/Listen";
 import Sources from "../ui/Sources";
 import { loadChat, saveChat } from "../utilities/chat-storage";
 
@@ -24,7 +25,7 @@ const ChatPanel = ({ endpoint, storageKey, title, emptyText, placeholder, childr
   async function send() {
     const text = question.trim();
     if (!text || loading) return;
-    const history = messages.slice(-HISTORY_SENT);
+    const history = messages.slice(-HISTORY_SENT).map(({role,text})=>({role,text}));
     setMessages((previous) => [...previous, { role: "user", text }]);
     setQuestion("");
     setError("");
@@ -74,6 +75,7 @@ const ChatPanel = ({ endpoint, storageKey, title, emptyText, placeholder, childr
             }`}>
               {message.text}
               <Sources sources={message.sources} />
+              {message.role==="assistant" && <Listen text={message.text}/>}
             </div>
           </div>
         ))}

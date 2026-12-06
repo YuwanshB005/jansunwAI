@@ -1,4 +1,4 @@
-const { grounded } = require("../utils/ai/knowledge");
+const { agent } = require("../utils/ai/agent");
 const prompt = require("../utils/ai/prompt");
 const express = require("express");
 const { providerJson, reportFailure } = require("../utils/providers");
@@ -30,13 +30,8 @@ const CHAT_INSTRUCTIONS = [prompt("citizen"), ...DEPARTMENT_LIST.map(({ name, ca
 router.post("/chat", async (req, res) => {
     const chat = readChatRequest(req, res);
     if (!chat) return;
-    const { question, history } = chat;
     try {
-        const result = await grounded({
-            history,
-            system: CHAT_INSTRUCTIONS,
-            parts: [{ text: question }],
-        });
+        const result = await agent(chat, req.user.user.email, CHAT_INSTRUCTIONS);
         res.json(result);
     } catch (error) {
         reportFailure(res, "Gemini", error);

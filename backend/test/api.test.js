@@ -803,6 +803,19 @@ describe("Jansunwai backend", { skip: !hasMongod && "mongod is not installed and
         for(const row of r.json){assert.notEqual(row.grievanceCode,g.grievanceCode);assert.equal((await G.findById(row._id)).department,"Posts");}
     });
 
+    test("agent tool loop scopes codes to the authenticated citizen and only prepares a draft",async()=>{
+        const G=require("../models/grievance");
+        const g=await G.findOne({complainantEmail:citizen.email.toLowerCase()});
+        const ask=(cookie,question)=>call("POST","/api/ai/chat",{cookie,body:{question}});
+        await require("../utils/rate-limit").clearHits("ai",jwt.decode(otherToken).user._id);
+        const denied=await ask(otherToken,"My case lookup "+g.grievanceCode);
+        assert.deepEqual(JSON.parse(denied.json.answer).cases,[]);
+        const self=await ask(token,"My case lookup "+g.grievanceCode);
+        assert.equal(JSON.parse(self.json.answer).cases[0].code,g.grievanceCode);
+        const n=await G.countDocuments();const draft=await ask(token,"Draft this test case");
+        assert(draft.json.draft.draftId);assert.equal(await G.countDocuments(),n);
+    });
+
     describe("official rules", () => {
         test("retrieves within the selected department and validates page citations", async () => {
             const { Chunk } = require("../models/knowledge");

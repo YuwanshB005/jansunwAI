@@ -1,7 +1,8 @@
 import useVoice from "../utilities/useVoice";
 import { callLocalAI } from "../utilities/local-ai";
 import { useEffect, useState, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
+import Listen from "../../../shared/Listen";
+import { Link, useSearchParams } from "react-router-dom";
 import { AlertCircle, ArrowUp, Mic, MicOff, RotateCcw, Sparkles } from "lucide-react";
 import DOMPurify from "dompurify";
 import Sources from "../ui/Sources";
@@ -57,14 +58,14 @@ const Chatbot = () => {
   async function sendQuestion() {
     const text = question.trim();
     if (!text || loading) return;
-    const history = messages.slice(-HISTORY_SENT);
+    const history = messages.slice(-HISTORY_SENT).map(({role,text})=>({role,text}));
     setMessages((previous) => [...previous, { role: "user", text }]);
     setQuestion("");
     setError("");
     setLoading(true);
     try {
-      const { answer, sources } = await callLocalAI("chat", JSON.stringify({ question: text, history }), "application/json");
-      setMessages((previous) => [...previous, { role: "assistant", text: answer, sources }]);
+      const { answer, sources, steps, draft } = await callLocalAI("chat", JSON.stringify({ question: text, history }), "application/json");
+      setMessages((previous) => [...previous, { role: "assistant", text: answer, sources, steps, draft }]);
     } catch (failure) {
       // Take the unanswered question back out so it can be sent again.
       setMessages((previous) => previous.slice(0, -1));
@@ -122,6 +123,10 @@ const Chatbot = () => {
                 <div className="min-w-0 max-w-[85%] space-y-2 leading-relaxed">
                   <div dangerouslySetInnerHTML={{ __html: formatResponse(message.text) }} />
                   <Sources sources={message.sources} />
+                  {message.steps?.length > 0 && <ul className="text-sm text-sub">{message.steps.map((s,i)=><li key={i}>{s}</li>)}</ul>}
+                  {message.draft && <div className="card p-4"><strong>{message.draft.department}</strong><p>{message.draft.description}</p>
+                    <Link to="/file" state={{draft:message.draft}} className="btn btn-primary mt-2">Review and file</Link></div>}
+                  <Listen text={message.text}/>
                 </div>
               </div>
             )

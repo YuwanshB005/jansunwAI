@@ -17,6 +17,10 @@ function fakeGemini(body) {
             attachmentNotes: body.contents.at(-1).parts.filter(p => p.inlineData).map(() => "Receipt EI123456789IN") }) };
     }
     if (body.tools?.length && question === "Call the test tool") part = { functionCall: { name: "lookup", args: {} } };
+    if(body.tools?.length && question.startsWith("My case lookup ")) part={functionCall:{name:"my_grievances",args:{code:question.slice(15)}}};
+    if(body.tools?.length && question==="Draft this test case") part={functionCall:{name:"draft_grievance",args:{description:"My Speed Post parcel is late."}}};
+    const tool=body.contents.at(-1).parts.at(-1).functionResponse;
+    if(tool)part={text:JSON.stringify(tool.response)};
     return { candidates: [{ content: { role: "model", parts: [part] } }] };
 }
 
