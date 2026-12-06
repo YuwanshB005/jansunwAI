@@ -24,7 +24,9 @@ function formatResponse(text) {
     list = [];
   };
   for (const line of text.split("\n")) {
-    const bullet = line.match(/^\s*[-*•]\s+(.*)$/);
+    const heading = line.match(/^\s*#{1,6}\s+(.*)$/);
+    if (heading) { flush(); html.push(`<p><strong>${inline(heading[1])}</strong></p>`); continue; }
+    const bullet = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/);
     if (bullet) { list.push(bullet[1]); continue; }
     flush();
     if (line.trim()) html.push(`<p>${inline(line)}</p>`);

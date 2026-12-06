@@ -94,7 +94,7 @@ Latest results (6 December 2026, `gemini-3.5-flash-lite`):
 | Suite | Result |
 |---|---|
 | Intake routing: 40 complaints in English, Hindi and Hinglish | **40/40** (100%), department and category both correct |
-| Rulebook citations: 15 questions | Not measured yet. The run could not reach MongoDB Atlas, so rerun it with `npm run eval -- --resume` once the database is reachable. |
+| Rulebook citations: 15 questions | **15/15** (100%), the expected official document was among the citations shown |
 
 **Spam** is flagged for staff review, never blocked. The trained model
 (`scripts/model.pkl`, exported to `backend/spam-model.json` by

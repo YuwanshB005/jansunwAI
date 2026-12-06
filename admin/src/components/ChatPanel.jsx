@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bot } from "lucide-react";
 import Listen from "../../../shared/Listen";
+import RichText from "../../../shared/RichText";
 import Sources from "../ui/Sources";
 import { loadChat, saveChat } from "../utilities/chat-storage";
 
@@ -70,10 +71,10 @@ const ChatPanel = ({ endpoint, storageKey, title, emptyText, placeholder, childr
         {messages.length === 0 && !loading && <p className="text-sub">{emptyText}</p>}
         {messages.map((message, index) => (
           <div key={index} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
-            <div className={`max-w-[88%] rounded-lg px-4 py-2.5 leading-relaxed whitespace-pre-wrap ${
-              message.role === "user" ? "bg-peacock text-white" : "border border-line bg-white text-text"
+            <div className={`max-w-[88%] rounded-lg px-4 py-2.5 leading-relaxed ${
+              message.role === "user" ? "bg-peacock text-white whitespace-pre-wrap" : "border border-line bg-white text-text"
             }`}>
-              {message.text}
+              {message.role === "user" ? message.text : <RichText text={message.text} />}
               <Sources sources={message.sources} />
               {message.role==="assistant" && <Listen text={message.text}/>}
             </div>

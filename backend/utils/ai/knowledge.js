@@ -50,9 +50,11 @@ function sourceContext(result) {
 
 function citedAnswer(answer, passages) {
     const used = new Set();
-    const text = answer.replace(/\[(\d+)\]/g, (marker, n) => {
-        if (!passages[Number(n) - 1]) return "";
-        used.add(Number(n)); return marker;
+    // Markers may list several sources, e.g. [1, 3]; unknown numbers are dropped.
+    const text = answer.replace(/\[(\d+(?:\s*,\s*\d+)*)\]/g, (_marker, list) => {
+        const known = list.split(",").map(Number).filter((n) => passages[n - 1]);
+        known.forEach((n) => used.add(n));
+        return known.length ? `[${known.join(", ")}]` : "";
     });
     return { answer: text, sources: [...used].sort((a,b) => a-b).map(n => {
         const { sourceId, title, page, url } = passages[n-1]; return { n, sourceId, title, page, url };

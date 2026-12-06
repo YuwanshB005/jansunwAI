@@ -15,18 +15,46 @@ const schema = object({
     facts: object(Object.fromEntries(factKeys.map(key => [key, list]))), followUps: list,
     urgency: { type: "string", enum: levels }, urgencyReason: string, attachmentNotes: list,
 });
-const validList = (value, max) => Array.isArray(value) && value.length <= max && value.every(s => typeof s === "string" && s.length <= 1000);
+const isText = (value) => typeof value === "string" && value.trim().length > 0;
+const strings = (value, max) => (Array.isArray(value) ? value : [])
+    .filter((item) => typeof item === "string" && item.trim()).map((item) => item.slice(0, 1000)).slice(0, max);
+
+// Gemini's structured reply is repaired where possible, so one imperfect field
+// doesn't fail the whole request: an unknown category is blanked for the
+// citizen to choose, lists are trimmed, urgency defaults to "normal". Only an
+// unusable department or description is an error.
+function repair(result, attachmentCount) {
+    if (!DEPARTMENT_NAMES.includes(result?.department) || !isText(result.description)) {
+        throw new Error("Invalid intake response");
+    }
+    const categories = CATEGORIES_BY_NAME[result.department];
+    const category = Object.hasOwn(categories, result.category) ? result.category : "";
+    const subcategory = category && categories[category].includes(result.subcategory) ? result.subcategory : "";
+    const confidence = Number.isFinite(result.confidence) ? Math.min(1, Math.max(0, result.confidence)) : 0.5;
+    const notes = strings(result.attachmentNotes, attachmentCount);
+    return {
+        department: result.department,
+        category,
+        subcategory,
+        confidence: category && subcategory ? confidence : Math.min(confidence, 0.5),
+        reason: isText(result.reason) ? result.reason.slice(0, 1000) : `This looks like a ${result.department} grievance.`,
+        description: result.description.slice(0, 5000),
+        facts: Object.fromEntries(factKeys.map((key) => [key, strings(result.facts?.[key], 30)])),
+        followUps: strings(result.followUps, 5),
+        urgency: levels.includes(result.urgency) ? result.urgency : "normal",
+        urgencyReason: isText(result.urgencyReason) ? result.urgencyReason.slice(0, 1000) : "No urgency signals found.",
+        attachmentNotes: [...notes, ...Array(attachmentCount - notes.length).fill("")],
+    };
+}
 
 async function analyze(description, parts = []) {
-    const result = await structured({ system: prompt("intake") + "\n" + JSON.stringify(CATEGORIES_BY_NAME),
-        parts: [...parts, { text: description || "Read the attached evidence." }], maxOutputTokens: 2200, timeout: 45000 }, schema);
-    if (!DEPARTMENT_NAMES.includes(result.department) || !Object.hasOwn(CATEGORIES_BY_NAME[result.department], result.category) ||
-        !CATEGORIES_BY_NAME[result.department][result.category].includes(result.subcategory) ||
-        !Number.isFinite(result.confidence) || result.confidence < 0 || result.confidence > 1 ||
-        !levels.includes(result.urgency) || ![result.description,result.reason,result.urgencyReason].every(s => typeof s === "string" && s.trim() && s.length <= 5000) ||
-        !validList(result.followUps, 5) || !validList(result.attachmentNotes, 3) || result.attachmentNotes.length !== parts.length ||
-        !factKeys.every(k => validList(result.facts?.[k], 30))) throw new Error("Invalid intake response");
-    return result;
+    const result = await structured({
+        system: prompt("intake") + "\n" + JSON.stringify(CATEGORIES_BY_NAME),
+        parts: [...parts, { text: description || "Read the attached evidence." }],
+        maxOutputTokens: 2200,
+        timeout: 45000,
+    }, schema);
+    return repair(result, parts.length);
 }
 
 async function prepareDraft(body, owner) {
@@ -43,4 +71,4 @@ async function prepareDraft(body, owner) {
         attachments: names, fileLabels: files.map(f => f.metadata.originalName || f.filename) };
 }
 
-module.exports = { analyze, prepareDraft, levels };
+module.exports = { analyze, repair, prepareDraft, levels };

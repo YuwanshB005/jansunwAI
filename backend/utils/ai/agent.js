@@ -83,27 +83,36 @@ async function agent(chat, owner, instructions) {
             used++;
             const args = call.args || {};
             let response;
-            if (call.name === "my_grievances") {
-                response = { cases: await myGrievances(owner, args.code) };
-                steps.push("Checked your grievances");
-            } else if (call.name === "search_rules" && typeof args.question === "string") {
-                const department = DEPARTMENT_NAMES.includes(args.department) ? args.department : undefined;
-                const found = await lookup(args.question.slice(0, 2000), department);
-                response = {
-                    passages: found.passages.map((passage) => {
-                        passages.push(passage);
-                        return { n: passages.length, title: passage.title, page: passage.page, text: passage.text };
-                    }),
-                    available: found.available,
-                    message: found.available ? undefined : unavailable,
-                };
-                steps.push(`Searched ${args.department || "official"} rules`);
-            } else if (call.name === "draft_grievance" && typeof args.description === "string") {
-                draft = await prepareDraft({ description: args.description.slice(0, 5000) }, owner);
-                response = { department: draft.department, category: draft.category, prepared: true };
-                steps.push("Prepared a grievance for review");
-            } else {
-                response = { error: "Unknown tool or invalid arguments" };
+            try {
+                if (call.name === "my_grievances") {
+                    response = { cases: await myGrievances(owner, args.code) };
+                    steps.push("Checked your grievances");
+                } else if (call.name === "search_rules" && typeof args.question === "string") {
+                    const department = DEPARTMENT_NAMES.includes(args.department) ? args.department : undefined;
+                    const found = await lookup(args.question.slice(0, 2000), department);
+                    response = {
+                        passages: found.passages.map((passage) => {
+                            // The same passage found twice keeps its first number.
+                            let n = passages.findIndex((seen) => seen.sourceId === passage.sourceId
+                                && seen.page === passage.page && seen.text === passage.text) + 1;
+                            if (!n) n = passages.push(passage);
+                            return { n, title: passage.title, page: passage.page, text: passage.text };
+                        }),
+                        available: found.available,
+                        message: found.available ? undefined : unavailable,
+                    };
+                    steps.push(`Searched ${args.department || "official"} rules`);
+                } else if (call.name === "draft_grievance" && typeof args.description === "string") {
+                    draft = await prepareDraft({ description: args.description.slice(0, 5000) }, owner);
+                    response = { department: draft.department, category: draft.category, prepared: true };
+                    steps.push("Prepared a grievance for review");
+                } else {
+                    response = { error: "Unknown tool or invalid arguments" };
+                }
+            } catch (error) {
+                // A failing tool is reported to the model, which can still answer.
+                console.warn(`Assistant tool ${call.name} failed (${error.status || error.message}).`);
+                response = { error: "This tool is unavailable right now. Answer without it and suggest the citizen try again." };
             }
             parts.push({ functionResponse: { name: call.name, id: call.id, response } });
         }

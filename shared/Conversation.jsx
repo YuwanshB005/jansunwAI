@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import RichText, { plainText } from "./RichText";
 
 // The private conversation between a citizen and the department's officers on
 // one grievance. Used by both apps; it imports only React, because this folder
@@ -100,9 +101,9 @@ function Bubble({ message, mine, officer, Sources }) {
         <p className={`mb-1 text-sub ${mine ? "text-right" : ""}`} style={{ fontSize: "0.78rem" }}>
           {who}, {formatTime(message.createdAt)}
         </p>
-        <div className={`rounded-2xl px-4 py-2.5 whitespace-pre-wrap [overflow-wrap:anywhere] ${mine
+        <div className={`rounded-2xl px-4 py-2.5 [overflow-wrap:anywhere] ${mine
           ? "rounded-br-md bg-night text-white" : "rounded-bl-md border border-line bg-white"}`}>
-          {message.body}
+          <RichText text={message.body} />
         </div>
         {Sources && <Sources sources={message.sources} />}
       </div>
@@ -151,7 +152,7 @@ export default function Conversation({ code, officer = false, onUpdate, Tracker,
     try {
       if (action === "suggest") {
         const draft = await request(`${url}/suggest`, {});
-        setBody(draft.answer || "");
+        setBody(plainText(draft.answer || ""));
         setSources(draft.sources || []);
         setDrafted(true);
       } else {
