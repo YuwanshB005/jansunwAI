@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "server.js",
   "scripts": {
+    "backfill-cases": "node scripts/backfill-cases.js",
     "ingest-knowledge": "node scripts/ingest-knowledge.js",
     "test": "node --test \"test/**/*.test.js\"",
     "start": "node server.js",

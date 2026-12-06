@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { FileText } from "lucide-react";
 import GrievanceAssistant from "../components/GrievanceAssistant";
+import SimilarCases from "../components/SimilarCases";
 import GrievanceSummary from "../components/GrievanceSummary";
 import StatusTag from "../ui/StatusTag";
 
@@ -162,6 +163,7 @@ function GrievanceDetail() {
                         </dl>
                     </section>
 
+                    <SimilarCases code={grievance.grievanceCode} />
                     <section className="card p-6" aria-labelledby="progress">
                         <h2 id="progress" className="border-b border-line pb-3 text-lg font-bold">Progress</h2>
                         <p className="mt-3 text-sub">Set the status. The citizen sees each change in their account.</p>

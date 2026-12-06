@@ -793,6 +793,16 @@ describe("Jansunwai backend", { skip: !hasMongod && "mongod is not installed and
         assert.equal((await call("POST",c,{cookie:token,body:{action:"solved"}})).status,409);
     });
 
+    test("similar cases exclude the current case and other departments", async()=>{
+        const G=require("../models/grievance"),g=await G.findOne({department:"Posts"});
+        const url="/grievance/conversation/staff/"+g.grievanceCode+"/similar";
+        assert.equal((await call("GET",url,{staff:healthStaff})).status,404);
+        assert.equal((await call("GET",url,{cookie:token})).status,401);
+        const r=await call("GET",url,{staff:postsStaff});assert.equal(r.status,200);
+        assert(r.json.length>0);
+        for(const row of r.json){assert.notEqual(row.grievanceCode,g.grievanceCode);assert.equal((await G.findById(row._id)).department,"Posts");}
+    });
+
     describe("official rules", () => {
         test("retrieves within the selected department and validates page citations", async () => {
             const { Chunk } = require("../models/knowledge");

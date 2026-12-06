@@ -13,7 +13,7 @@ const router = express.Router();
 // What anyone holding a tracking code may see: no name, email or description.
 const PUBLIC_FIELDS = ["grievanceCode", "department", "category", "subcategory", "currentStatus", "createdAt", "updatedAt"];
 // Staff-only details hidden from the citizen's own view.
-const STAFF_ONLY_FIELDS = ["isSpam", "spamScore", "spamReasons", "aiSummary", "aiSummaryAt", "urgency", "urgencyReason", "intakeConfidence", "extractedFacts", "intakeDraftId", "pendingMessage"];
+const STAFF_ONLY_FIELDS = ["isSpam", "spamScore", "spamReasons", "aiSummary", "aiSummaryAt", "urgency", "urgencyReason", "intakeConfidence", "extractedFacts", "intakeDraftId", "pendingMessage", "embedding", "embeddingModel"];
 
 function text(value) {
     return typeof value === "string" ? value.trim() : "";
@@ -85,6 +85,9 @@ router.post("/", checkLogin, asyncHandler(async (req, res) => {
         spamReasons: spam.reasons,
         statusHistory: [{ status: "Complaint Filed", byName: req.user.user.name }],
     });
+    const similar = require("../utils/ai/similar");
+    try { [grievance.embedding] = await similar.vectors([grievance]); grievance.embeddingModel = similar.model(); }
+    catch (e) { console.warn("Case embedding deferred (" + (e.status || e.name) + ")."); }
     if (!await claimUploads(files, grievance._id)) return res.status(400).json({ error: "This upload has already been used." });
     let saved;
     try {

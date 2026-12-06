@@ -41,6 +41,7 @@ module.exports = function conversation(officer) {
         res.json({messages:rows,currentStatus:g.currentStatus,feedback:g.feedback,department:g.department,description:g.description,
             awaitingFeedback:g.awaitingFeedback === true && g.currentStatus === "Resolution Provided"});
     }));
+    if (officer) router.get("/:code/similar",wrap(async(req,res)=>res.json(await require("../utils/ai/similar").similarCases(req.case))));
     if (officer) router.post("/:code/suggest",wrap(async(req,res) => {
         const id=String(req.staffAccount._id);
         if(await isLimited("staffAi",id)) return res.status(429).json({message:limitMessage("staffAi")});
@@ -48,7 +49,9 @@ module.exports = function conversation(officer) {
         const g=req.case;
         try {
             const parts=await attachmentParts(g);
-            const result=await grounded({system:prompt("guidance")+"\n"+describeGrievance(g,parts.length>0),
+            const past=await require("../utils/ai/similar").similarCases(g);
+            const precedent=past.filter(row=>row.steps?.length).map(row=>({category:row.category,steps:row.steps}));
+            const result=await grounded({system:prompt("guidance")+"\n"+describeGrievance(g,parts.length>0)+"\nPrevious resolution examples: "+JSON.stringify(precedent),
                 parts:[...parts,{text:g.description}],maxOutputTokens:900},g.department);
             res.json(result);
         } catch(e) { reportFailure(res,"Gemini",e); }
