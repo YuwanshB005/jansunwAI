@@ -162,8 +162,10 @@ router.get("/stats", checkStaff, asyncHandler(async (req, res) => {
 
 // Track a grievance by code. The complainant and staff of its department see
 // everything; anyone else with the code sees only its status.
-router.get("/grievanceCode/:grievanceCode", asyncHandler(async (req, res) => {
-    const grievance = await Grievance.findOne({ grievanceCode: codeParam(req) });
+router.get("/grievanceCode/:grievanceCode", (req, res, next) => req.staff ? checkStaff(req, res, next) : next(), asyncHandler(async (req, res) => {
+    const filter = { grievanceCode: codeParam(req) };
+    if (req.staff) filter.department = req.staff.departmentName;
+    const grievance = await Grievance.findOne(filter);
     if (!grievance) return res.status(404).json({ message: "Grievance not found" });
     if (req.staff && grievance.department === req.staff.departmentName) return res.json(grievance);
     if (req.user && grievance.complainantEmail === req.user.user.email) return res.json(citizenView(grievance));

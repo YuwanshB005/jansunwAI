@@ -48,7 +48,7 @@ function describeGrievance(grievance, hasDocument) {
         grievance.remarks ? `Remarks: ${grievance.remarks}` : "",
         `Attached document: ${hasDocument ? "yes, included" : "none"}`,
         history.length ? `Status history:\n${history.join("\n")}` : "",
-    ].filter(Boolean).join("\n");
+    ].filter(Boolean).join("\n").replaceAll(grievance.complainantEmail || "\u0000", "[email]");
 }
 
 // Generates, stores and returns a short summary of one grievance.
@@ -68,7 +68,7 @@ async function summarizeGrievance(grievance) {
 async function describeDepartment(departmentName, now = new Date()) {
     const grievances = await Grievance.find({ department: departmentName })
         .sort({ createdAt: -1 }).limit(MAX_DEPARTMENT_GRIEVANCES)
-        .select("grievanceCode complainantName category subcategory currentStatus isSpam description aiSummary createdAt updatedAt")
+        .select("grievanceCode complainantEmail complainantName category subcategory currentStatus isSpam description aiSummary createdAt updatedAt")
         .lean();
     const total = await Grievance.countDocuments({ department: departmentName });
     const byStatus = {};
@@ -83,7 +83,7 @@ async function describeDepartment(departmentName, now = new Date()) {
         grievance.isSpam ? "possible spam" : "genuine",
         grievance.aiSummary ? `summary: ${oneLine(grievance.aiSummary, MAX_LINE_TEXT)}`
             : `description: ${oneLine(grievance.description, MAX_LINE_TEXT)}`,
-    ].join(" | "));
+    ].join(" | ").replaceAll(grievance.complainantEmail || "\u0000", "[email]"));
     return [
         `Department: ${departmentName}`,
         `Today: ${isoDate(now)}`,

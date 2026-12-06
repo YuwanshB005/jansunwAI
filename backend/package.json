@@ -5,6 +5,7 @@
   "scripts": {
     "backfill-cases": "node scripts/backfill-cases.js",
     "ingest-knowledge": "node scripts/ingest-knowledge.js",
+    "eval": "node evals/run.js",
     "test": "node --test \"test/**/*.test.js\"",
     "start": "node server.js",
     "dev": "nodemon server.js",

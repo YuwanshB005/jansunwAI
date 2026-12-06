@@ -6,6 +6,8 @@ import { fileTypes, uploadFiles } from "../utilities/uploads";
 import { callLocalAI } from "../utilities/local-ai";
 import { useSession } from "../app/session";
 
+const FACT_LABELS = { referenceNumbers: "Reference numbers", amounts: "Amounts", places: "Places", dates: "Dates" };
+
 export function Review({ draft, onBack }) {
   const [form, setForm] = useState(draft);
   const [answers, setAnswers] = useState({});
@@ -38,7 +40,11 @@ export function Review({ draft, onBack }) {
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
   return <form onSubmit={submit} className="card mb-6 space-y-4 p-5 sm:p-7">
-    <h2 className="text-xl font-bold">Review and file</h2><p className="text-sub">{draft.reason}</p>
+    <div>
+      <h2 className="text-xl font-bold">Check before filing</h2>
+      <p className="mt-1 text-sub">AI prepared this from your description. Change anything that is wrong, then submit.</p>
+    </div>
+    <p className="alert alert-info">{draft.reason}</p>
     <div className="grid gap-3 md:grid-cols-3">{[
       ["department","Department",departments.map(d => d.name)], ["category","Category",Object.keys(categories)],
       ["subcategory","Subcategory",categories[form.category] || []],
@@ -48,10 +54,24 @@ export function Review({ draft, onBack }) {
       </select></label>)}</div>
     <label className="label">Description<textarea required className="field" rows={5} maxLength={5000}
       value={form.description} onChange={e => change("description",e.target.value)} /></label>
-    {Object.entries(draft.facts).filter(([,v]) => v.length).map(([key,v]) =>
-      <p key={key}><strong>{{ referenceNumbers:"References", amounts:"Amounts", places:"Places", dates:"Dates" }[key]}</strong> · {v.join(", ")}</p>)}
-    {draft.fileLabels?.length > 0 && <p>Attachments · {draft.fileLabels.join(", ")}</p>}
-    {draft.followUps.map((q,i) => <label className="label" key={i}>{q}
+    {Object.values(draft.facts || {}).some((v) => v?.length) && (
+      <div className="rounded-xl bg-canvas p-4">
+        <p className="font-semibold">What AI picked out</p>
+        <dl className="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+          {Object.entries(draft.facts).filter(([, v]) => v?.length).map(([key, v]) => (
+            <div key={key}>
+              <dt className="text-sub" style={{ fontSize: "0.85rem" }}>{FACT_LABELS[key] || key}</dt>
+              <dd className="nums font-medium [overflow-wrap:anywhere]">{v.join(", ")}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    )}
+    {draft.fileLabels?.length > 0 && (
+      <p className="text-sub"><span className="font-semibold text-text">Attached:</span> {draft.fileLabels.join(", ")}</p>
+    )}
+    {draft.followUps.length > 0 && <p className="font-semibold">A few details would help the officer (optional)</p>}
+    {draft.followUps.map((q,i) => <label className="label font-normal" key={i}>{q}
       <input className="field" value={answers[i] || ""} maxLength={450} onChange={e => setAnswers({ ...answers, [i]: e.target.value })} /></label>)}
     {error && <p className="alert alert-error" role="alert">{error}</p>}
     <div className="flex gap-3"><button type="button" className="btn btn-outline" onClick={onBack}>Back</button>
@@ -77,8 +97,11 @@ export default function Intake() {
     } catch(e) { setError(e.message); } finally { setLoading(false); }
   }
   if (draft) return <Review draft={draft} onBack={() => setDraft(null)} />;
-  return <section className="card mb-6 space-y-4 p-5 sm:p-7">
-    <label className="label text-lg" htmlFor="intake-description">Describe your problem</label>
+  return <section className="card mb-8 space-y-4 p-5 sm:p-7">
+    <div>
+      <label className="text-xl font-bold" htmlFor="intake-description">Describe your problem once</label>
+      <p className="mt-1 text-sub">AI picks the department and category, pulls out reference numbers and dates, and lets you check everything before filing. Or choose a department below.</p>
+    </div>
     <textarea id="intake-description" className="field" rows={4} maxLength={5000} value={description}
       onChange={e=>setDescription(e.target.value)} placeholder="What happened, and when?" />
     <div className="flex flex-wrap items-center gap-2">

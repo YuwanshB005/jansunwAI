@@ -440,7 +440,8 @@ describe("Jansunwai backend", { skip: !hasMongod && "mongod is not installed and
             const staff = await call("GET", `/grievance/grievanceCode/${code}`, { staff: postsStaff });
             assert.equal(staff.json.description, "Parcel not delivered for two weeks");
 
-            for (const viewer of [{}, { cookie: otherToken }, { staff: healthStaff }]) {
+            assert.equal((await call("GET", `/grievance/grievanceCode/${code}`, { staff: healthStaff })).status, 404);
+            for (const viewer of [{}, { cookie: otherToken }]) {
                 const response = await call("GET", `/grievance/grievanceCode/${code}`, viewer);
                 assert.equal(response.status, 200);
                 assert.equal(response.json.currentStatus, "Complaint Filed");
@@ -786,8 +787,10 @@ describe("Jansunwai backend", { skip: !hasMongod && "mongod is not installed and
         assert.equal((await call("GET",s,{staff:postsStaff})).json.messages.length,1);
         assert.equal((await call("POST",s+"/suggest",{staff:postsStaff,body:{}})).status,200);
         assert.equal((await call("GET",c,{cookie:token})).json.messages.length,1);
-        assert.equal((await call("POST",s,{staff:postsStaff,body:{action:"guidance",body:"Check tracking\nCall the counter"}})).status,201);
-        assert.equal((await call("GET",c,{cookie:token})).json.awaitingFeedback,true);
+        assert.equal((await call("POST",s,{staff:postsStaff,body:{action:"guidance",body:"- Check tracking\n2. Call the counter\n\n• Keep the receipt"}})).status,201);
+        const resolved=(await call("GET",c,{cookie:token})).json;
+        assert.equal(resolved.awaitingFeedback,true);
+        assert.deepEqual(resolved.messages.at(-1).steps,["Check tracking","Call the counter","Keep the receipt"],"list markers are removed from checklist steps");
         assert.equal((await call("POST",c,{cookie:token,body:{action:"reopen"}})).status,201);
         assert.equal((await call("GET",s,{staff:postsStaff})).json.currentStatus,"Under Review");
         assert.equal((await call("POST",c,{cookie:token,body:{action:"solved"}})).status,409);

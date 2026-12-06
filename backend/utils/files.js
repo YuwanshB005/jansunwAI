@@ -44,11 +44,11 @@ async function findStoredFile(filename) {
 
 // Uploads never attached to a grievance (for example an abandoned form) are
 // deleted after a day. Runs on each new upload; no scheduler needed.
-async function deleteStaleUploads(limit = 20) {
+async function deleteStaleUploads(uploadedBy, limit = 20) {
     const bucket = uploadsBucket();
     if (!bucket) return 0;
     const cutoff = new Date(Date.now() - UNATTACHED_TTL_MS);
-    const stale = await bucket.find({ "metadata.attached": false, uploadDate: { $lt: cutoff } }).limit(limit).toArray();
+    const stale = await bucket.find({ "metadata.uploadedBy": uploadedBy, "metadata.attached": false, uploadDate: { $lt: cutoff } }).limit(limit).toArray();
     for (const file of stale) await bucket.delete(file._id);
     return stale.length;
 }

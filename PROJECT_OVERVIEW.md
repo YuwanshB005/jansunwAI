@@ -39,52 +39,62 @@ cd backend && npm run create-staff -- --email officer@example.gov.in --name "A. 
 GitHub Actions (`.github/workflows/ci.yml`) runs all of these on every push to
 `main` and on pull requests, plus `npm audit --omit=dev`.
 
-To remove test data from the database, use addresses ending in
-`@example.test` while testing, then run this. It previews first; `--yes`
-deletes those citizens, grievances, uploads, messages, staff and rate-limit
-records, and nothing else.
+## Filing and reviewing a grievance
 
-```sh
-cd backend && npm run cleanup-test-data
-npm run cleanup-test-data -- --yes
+A citizen can describe a problem in English, Hindi or Hinglish, speak in Hindi, or attach a receipt. The manual department route is also available. Gemini returns a structured intake result. The server validates its department, category and subcategory against the portal directory. The citizen can review reference numbers, edit the description and routing, answer follow-up questions, and submit. The original description stays with the case. Officers see the urgency assessment and what the model read from each photo.
+
+Citizens may attach up to three PDFs, JPEGs, PNGs or WebPs, each up to 4 MB. The browser resizes photos to a maximum side of 2,000 pixels and encodes them as JPEGs at 0.85 quality. Express checks the uploaded bytes and ownership before attaching GridFS files. Each upload uses a separate request. Older cases with a single PDF still open.
+
+## AI features
+
+| Feature | Implementation |
+|---|---|
+| Intake and photo reading | The Google Gen AI SDK sends the description and evidence to Gemini with a JSON schema. Mongoose stores a private, expiring review draft. AssemblyAI transcribes Hindi recordings. |
+| Rulebook answers | Gemini embeds the question in 768 dimensions. Atlas Vector Search retrieves official passages with department filtering. Source chips link to the cited PDF page. |
+| Case summary and officer chat | Gemini reads the case and its attachments. The case summary is cached. Officers can add temporary PDFs to case chat. Department-wide Ask AI uses the officer's department records. |
+| Conversation and guidance | MongoDB stores citizen and officer messages. The conversation polls every eight seconds and unread counts refresh every thirty seconds. Suggested steps go into an editable message. Sending a resolution checklist closes the case. Citizen feedback can confirm the resolution or reopen the case. |
+| Similar cases | Gemini creates normalized embeddings from grievance descriptions and routing. MongoDB scores other cases within the officer's department by cosine similarity. Resolved cases display the recorded guidance when available. |
+| Citizen assistant | Gemini can call three server-side tools to read the citizen's cases and latest officer messages, find official rules, or prepare an editable draft. Each turn allows up to four calls. The browser displays the steps and can read an answer aloud using a Hindi or English speech-synthesis voice. |
+
+```mermaid
+flowchart LR
+  Citizen[Citizen app] --> API[Express and cookie sessions]
+  Officer[Officer app] --> API
+  API --> DB[(MongoDB cases, messages and GridFS)]
+  API --> Gemini[Gemini generation and embeddings]
+  API --> Voice[AssemblyAI Hindi transcription]
+  Docs[Approved official PDFs] --> Ingest[Page extraction and batch embedding]
+  Ingest --> Index[(Atlas rulebook index)]
+  API --> Index
 ```
 
-## What it does
+### Knowledge loading
 
-**Citizens** sign up, log in, choose a department, pick a category and
-subcategory, describe the problem, and may attach a PDF (up to 4 MB). Each
-grievance gets a code such as `GRV-…`. The dashboard and Account Activity list
-the citizen's grievances; anyone with a code can see its status only. Citizens
-can edit their profile, change their password, and send a message from the
-Contact page. The public pages show whether you are logged in, and the
-grievance form shows which account it files under.
+After the local services are ready, the supervisor starts the loader in a separate process and writes to `.local-run/knowledge.log`. To run it manually, use `npm run ingest-knowledge` in `backend/`. The nine approved sources are listed in `knowledge/manifest.json`. Missing PDFs are fetched into the ignored `knowledge/sources/` directory. The loader hashes the manifest, each document's metadata and bytes, and the embedding model. It skips previously indexed passages on retry and skips the whole batch when the saved fingerprint matches.
 
-The **citizen chatbot** (Gemini) is a conversation: earlier messages go with
-each question, so follow-ups work. It knows this portal's departments,
-categories and subcategories (read from `backend/departments.js`), names the
-exact ones to pick, and says so when no department fits. Questions can be
-typed in English or Hindi, or spoken in Hindi (transcribed by AssemblyAI). The
-conversation lasts for the browser tab and is cleared on login and logout.
+PDF.js extracts text by physical page. The loader splits it into overlapping passages and batches document embeddings with backoff. Atlas uses one cosine vector index with a department filter. Local MongoDB and CI use exact cosine search. The apps can still handle filing and case work when the rulebook is unavailable.
 
-**Staff** log in for one department and see only its grievances. They change
-the status (including Rejected), mark AI assistance, open attached documents,
-download a PDF report, and see Insights built from the department's data.
-Every change is recorded with who made it. Administrators (department `all`)
-also manage staff accounts and read Contact messages.
+New cases are embedded during filing. When a provider error prevents embedding, filing still succeeds. From `backend/`, `npm run backfill-cases` writes missing or outdated embeddings in batches. It modifies case records and is a separate operator command.
 
-**Staff AI features** (Gemini), all limited to the officer's department:
+### Manual test guide
 
-- **AI summary**: each genuine grievance gets a two-to-three sentence summary,
-  read from its description and attached PDF. It is made the first time staff
-  open the grievance and then stored. Grievances flagged as possible spam are
-  summarised only on request. Citizens never see summaries.
-- **Grievance chat**: a conversation about one grievance that already knows
-  its details and attached PDF. Officers may add up to three more PDFs (kept
-  for 30 minutes per login), for example an inspection report.
-- **Ask AI**: a conversation about all of the department's grievances, such as
-  counts, the oldest open cases, summaries and suggested next steps.
+1. Create a citizen and an officer for Posts using unique test email addresses. File from a narrow viewport and from a desktop browser.
+2. Add a receipt with a known article number. Check its number and proposed routing in review, edit the description, and submit. Check the original text, photo, extraction and urgency in the officer case file.
+3. Ask the citizen assistant about local Speed Post delivery. Open the citation to the relevant charter page. Ask about an entitlement the charter does not cover and check the response. Use Listen on an English and a Hindi answer.
+4. Send a citizen message. Check the officer unread badge, open the conversation, and choose Suggest steps. Check that the citizen sees the draft only after the officer sends it. Send a resolution checklist and use Still not solved to reopen the case.
+5. File a comparable case and open Similar cases. Ask the citizen assistant for the latest officer message and then for a grievance draft. Open Review and file and verify that a new case appears only after submission.
+6. Check with a second citizen and a different department's officer that private messages, files and case details are inaccessible. Remove only the records belonging to the exact test accounts created for the run.
 
-Complainants' email addresses are never sent to the AI.
+## Evaluation
+
+Run `npm run eval` in `backend/` with Gemini configured and the rulebook loaded. The suite sends 40 multilingual complaints through the intake validator and asks 15 rule questions with an expected source document. An intake hit requires both department and category to match. A citation hit requires the expected document among the citations actually shown. These are live calls outside CI. Local results and individual misses are checkpointed in `.local-run/eval-results.json`. Use `npm run eval -- --resume` to retry provider errors or continue an interrupted run.
+
+Latest results (6 December 2026, `gemini-3.5-flash-lite`):
+
+| Suite | Result |
+|---|---|
+| Intake routing: 40 complaints in English, Hindi and Hinglish | **40/40** (100%), department and category both correct |
+| Rulebook citations: 15 questions | Not measured yet. The run could not reach MongoDB Atlas, so rerun it with `npm run eval -- --resume` once the database is reachable. |
 
 **Spam** is flagged for staff review, never blocked. The trained model
 (`scripts/model.pkl`, exported to `backend/spam-model.json` by
@@ -96,7 +106,7 @@ and repeated or very short text.
 **Security**: sessions are HttpOnly cookies (2 hours for citizens, 8 for
 staff); five failed logins lock an account for 15 minutes; AI features are
 limited to 20 requests per 10 minutes per citizen and 60 per 10 minutes per
-officer; uploads must be real PDFs.
+officer. Conversation messages are limited to 30 per ten minutes per account.
 
 ## Deploy to Vercel
 
@@ -110,7 +120,7 @@ The repository deploys as three Vercel projects:
 
 1. Create the API project and set its environment variables: `MONGO_URI`,
    `JWT_SECRET` (a new long random value, not the local one), `GEMINI_API_KEY`,
-   `ASSEMBLYAI_API_KEY`, and `NODE_ENV=production`. Optional: `GEMINI_MODEL`,
+   `ASSEMBLYAI_API_KEY`, and `NODE_ENV=production`. Optional: `GEMINI_MODEL`, `GEMINI_EMBED_MODEL`,
    `ALLOWED_ORIGINS`.
 2. In MongoDB Atlas → Network Access, allow Vercel to connect (Vercel uses
    dynamic IPs, so this usually means 0.0.0.0/0 with a strong database password).

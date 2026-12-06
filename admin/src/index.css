@@ -6,6 +6,8 @@
 @import "@fontsource/mukta/devanagari-600.css";
 @import "@fontsource/mukta/devanagari-700.css";
 @import "tailwindcss";
+/* Components shared by both apps live outside each app folder. */
+@source "../../shared";
 
 /* Jansunwai design system: a midnight app shell, light work surfaces,
    peacock teal for action and marigold for "where it is now". Hindi falls
@@ -96,6 +98,7 @@
     @apply block w-full rounded-lg border border-line-strong bg-white px-3.5 py-2.5 text-text placeholder:text-sub/70
       transition-[border-color,box-shadow] duration-150;
     font-size: 0.95rem;
+    font-weight: 400;
   }
   .field:focus { outline: none; border-color: var(--color-peacock); box-shadow: 0 0 0 4px rgba(13, 127, 134, 0.16); }
   .field:disabled { @apply bg-canvas text-sub; }

@@ -1,0 +1,202 @@
+[
+  {
+    "text": "Tracking says delivered yesterday but no one at my address received the letter.",
+    "department": "posts",
+    "category": "Delivery"
+  },
+  {
+    "text": "मेरा रजिस्टर्ड पार्सल फटा हुआ मिला और अंदर रखी किताब गायब थी।",
+    "department": "posts",
+    "category": "Lost or damaged article"
+  },
+  {
+    "text": "Maine money order bheja tha, par paise gaon mein ab tak nahi mile.",
+    "department": "posts",
+    "category": "Money order"
+  },
+  {
+    "text": "The post office has still not credited interest on my savings account.",
+    "department": "posts",
+    "category": "Savings and insurance"
+  },
+  {
+    "text": "डाकघर में टिकट लेने के लिए दो घंटे लाइन में खड़ा रहा, दूसरा काउंटर बंद था।",
+    "department": "posts",
+    "category": "Counter service"
+  },
+  {
+    "text": "My savings account was charged a maintenance fee twice this month.",
+    "department": "financial_services",
+    "category": "Accounts and deposits"
+  },
+  {
+    "text": "Education loan ka sanction letter ab tak nahi aaya, college ki deadline kal hai.",
+    "department": "financial_services",
+    "category": "Loans"
+  },
+  {
+    "text": "एटीएम से नकद नहीं निकला लेकिन खाते से दो हजार रुपये कट गए।",
+    "department": "financial_services",
+    "category": "ATM, cards and digital payments"
+  },
+  {
+    "text": "My pension was released by the treasury, but the bank has not credited my account.",
+    "department": "financial_services",
+    "category": "Pension and government credits"
+  },
+  {
+    "text": "Bank branch ke cashier ne token ke baad bhi teen ghante wait karaya.",
+    "department": "financial_services",
+    "category": "Branch service"
+  },
+  {
+    "text": "The factory has not paid my salary for the last two months.",
+    "department": "labour_employment",
+    "category": "Wages"
+  },
+  {
+    "text": "मेरे पीएफ ट्रांसफर का अनुरोध पिछले नियोक्ता के पास अटका हुआ है।",
+    "department": "labour_employment",
+    "category": "Provident fund (EPF)"
+  },
+  {
+    "text": "ESIC dispensary ne mera valid insurance card accept nahi kiya.",
+    "department": "labour_employment",
+    "category": "ESIC"
+  },
+  {
+    "text": "There are no guards on the cutting machines in our factory.",
+    "department": "labour_employment",
+    "category": "Workplace conditions"
+  },
+  {
+    "text": "रोजगार कार्यालय में मेरा पंजीकरण छह सप्ताह से लंबित है।",
+    "department": "labour_employment",
+    "category": "Employment services"
+  },
+  {
+    "text": "ITR processing complete hai lekin approved refund account mein nahi aaya.",
+    "department": "income_tax",
+    "category": "Refunds"
+  },
+  {
+    "text": "मेरे पैन में जन्म तिथि गलत छपी है, सुधार आवेदन लंबित है।",
+    "department": "income_tax",
+    "category": "PAN"
+  },
+  {
+    "text": "My e-verified return from July still shows pending processing.",
+    "department": "income_tax",
+    "category": "Returns and processing"
+  },
+  {
+    "text": "Employer ne TDS kaata par 26AS mein credit nahi hai.",
+    "department": "income_tax",
+    "category": "TDS"
+  },
+  {
+    "text": "कर चुका दिया है फिर भी उसी रकम का मांग नोटिस आया है।",
+    "department": "income_tax",
+    "category": "Notices and demands"
+  },
+  {
+    "text": "Phone calls drop every minute in my village although signal shows full bars.",
+    "department": "telecommunications",
+    "category": "Network"
+  },
+  {
+    "text": "Bina maange mobile operator ne caller tune ka charge laga diya.",
+    "department": "telecommunications",
+    "category": "Billing"
+  },
+  {
+    "text": "पोर्टिंग कोड देने के बाद भी मेरा मोबाइल नंबर पुराने नेटवर्क पर है।",
+    "department": "telecommunications",
+    "category": "Number porting"
+  },
+  {
+    "text": "My home fibre line has been down since Monday.",
+    "department": "telecommunications",
+    "category": "Broadband and landline"
+  },
+  {
+    "text": "Telecom provider ke complaint centre mein koi mera ticket acknowledge nahi kar raha.",
+    "department": "telecommunications",
+    "category": "Customer service"
+  },
+  {
+    "text": "केंद्रीय भर्ती परीक्षा का परिणाम घोषित होने की तारीख बीत चुकी है।",
+    "department": "personnel_training",
+    "category": "Recruitment and exams"
+  },
+  {
+    "text": "My central government department has not fixed my pay after promotion.",
+    "department": "personnel_training",
+    "category": "Service matters"
+  },
+  {
+    "text": "Retire hue chaar mahine ho gaye, central pension sanction order nahi bana.",
+    "department": "personnel_training",
+    "category": "Central government pension"
+  },
+  {
+    "text": "सरकारी प्रशिक्षण कार्यक्रम पूरा किया लेकिन प्रमाणपत्र नहीं मिला।",
+    "department": "personnel_training",
+    "category": "Training"
+  },
+  {
+    "text": "My transfer order names the wrong posting station and HR has not corrected it.",
+    "department": "personnel_training",
+    "category": "Service matters"
+  },
+  {
+    "text": "PMAY Urban ki approved subsidy ki doosri kist ab tak nahi mili.",
+    "department": "housing_urban",
+    "category": "Housing schemes (PMAY)"
+  },
+  {
+    "text": "हमारी गली का सीवर चार दिन से घरों के सामने बह रहा है।",
+    "department": "housing_urban",
+    "category": "Water and sanitation"
+  },
+  {
+    "text": "All three municipal street lights outside the school stopped working.",
+    "department": "housing_urban",
+    "category": "Roads and street lights"
+  },
+  {
+    "text": "Building permission ke liye drawings submit kiye the, file abhi bhi pending hai.",
+    "department": "housing_urban",
+    "category": "Building and property"
+  },
+  {
+    "text": "नगर निगम के संपत्ति कर बिल में एक ही मकान दो बार दर्ज है।",
+    "department": "housing_urban",
+    "category": "Municipal services"
+  },
+  {
+    "text": "The government clinic has had no duty doctor on either of my last two visits.",
+    "department": "health_welfare",
+    "category": "Hospital services"
+  },
+  {
+    "text": "Ayushman Bharat panel hospital ne approved cashless treatment ke liye paise maange.",
+    "department": "health_welfare",
+    "category": "Health schemes"
+  },
+  {
+    "text": "सरकारी अस्पताल की फार्मेसी में मेरी निर्धारित दवा तीन हफ्ते से उपलब्ध नहीं है।",
+    "department": "health_welfare",
+    "category": "Medicines"
+  },
+  {
+    "text": "I received my vaccine but the certificate has not been issued.",
+    "department": "health_welfare",
+    "category": "Vaccination"
+  },
+  {
+    "text": "Government ambulance ek ghante baad aayi jabki emergency call turant ki thi.",
+    "department": "health_welfare",
+    "category": "Ambulance and emergency"
+  }
+]

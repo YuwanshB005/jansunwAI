@@ -78,7 +78,7 @@ app.post("/upload", checkLogin, upload.single("file"), asyncHandler(async (req, 
             .end(req.file.buffer);
     });
     res.status(201).json({ message: "File uploaded successfully", filename });
-    deleteStaleUploads().catch((error) => console.warn(`Could not delete stale uploads (${error.name}).`));
+    deleteStaleUploads(req.user.user.email).catch((error) => console.warn(`Could not delete stale uploads (${error.name}).`));
 }));
 
 // The uploader, and staff of the department the file's grievance belongs to.

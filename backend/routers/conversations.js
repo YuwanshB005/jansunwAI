@@ -10,6 +10,11 @@ const { describeGrievance,attachmentParts } = require("../utils/grievance-ai");
 const { reportFailure } = require("../utils/providers");
 const prompt = require("../utils/ai/prompt");
 
+// One checklist step per line, without any "-", "*", "•" or "1." markers.
+function checklist(text) {
+    return text.trim().split(/\n+/).map(line => line.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, "")).filter(Boolean);
+}
+
 async function flush(g) {
     const item = g.pendingMessage;
     if (!item) return;
@@ -52,7 +57,7 @@ module.exports = function conversation(officer) {
             const past=await require("../utils/ai/similar").similarCases(g);
             const precedent=past.filter(row=>row.steps?.length).map(row=>({category:row.category,steps:row.steps}));
             const result=await grounded({system:prompt("guidance")+"\n"+describeGrievance(g,parts.length>0)+"\nPrevious resolution examples: "+JSON.stringify(precedent),
-                parts:[...parts,{text:g.description}],maxOutputTokens:900},g.department);
+                parts:[...parts,{text:g.description.replaceAll(g.complainantEmail || "\u0000","[email]")}],maxOutputTokens:900},g.department);
             res.json(result);
         } catch(e) { reportFailure(res,"Gemini",e); }
     }));
@@ -70,7 +75,7 @@ module.exports = function conversation(officer) {
         const now=new Date();
         const item={_id:new mongoose.Types.ObjectId(),grievanceCode:g.grievanceCode,department:g.department,sender,
             authorName:account.name,body:body.trim(),kind:action==="solved"?"message":action,
-            steps:action==="guidance"?body.trim().split(/\n+/).map(s=>s.trim()).filter(Boolean):[],[read]:now,createdAt:now};
+            steps:action==="guidance"?checklist(body):[],[read]:now,createdAt:now};
         if (officer && Array.isArray(req.body.sources)) {
             const { Chunk } = require("../models/knowledge");
             item.sources = [];
