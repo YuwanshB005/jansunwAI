@@ -33,6 +33,6 @@
     "pdfjs-dist": "^4.10.38"
   },
   "engines": {
-    "node": ">=22"
+    "node": "22.x"
   }
 }

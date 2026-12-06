@@ -22,7 +22,6 @@ Citizens file and track grievances with eight central government departments in 
 - [Tests and evaluation](#tests-and-evaluation)
 - [Deployment](#deployment)
 - [Project structure](#project-structure)
-- [Credits](#credits)
 
 ## What it does
 
@@ -178,9 +177,5 @@ backend/
   test/      API tests with a fake Gemini
 knowledge/   Manifest of the official documents in the rulebook
 ```
-
-## Credits
-
-Jansunwai began as a 2025 hackathon project. The original contributors are listed in [CONTRIBUTORS.md](CONTRIBUTORS.md). This version rebuilds it with a new interface, the AI features above, a hardened API and tests.
 
 Official documents in the rulebook belong to their publishing departments and are fetched from their official sources rather than stored in this repository. All people and cases in the demo data are fictional.
