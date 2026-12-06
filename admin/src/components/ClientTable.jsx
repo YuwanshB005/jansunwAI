@@ -4,6 +4,8 @@ import { Download } from "lucide-react";
 import StatusTag from "../ui/StatusTag";
 import FilterTabs from "./FilterTabs";
 
+import { useUnread } from "../../../shared/Conversation";
+
 const ENTRIES_PER_PAGE = 5;
 
 // The PDF libraries are large, so they load only when a report is downloaded.
@@ -28,6 +30,7 @@ async function generatePDF(grievance) {
 }
 
 const ClientTable = ({ grievances }) => {
+    const unread=useUnread("staff");
     const navigate = useNavigate();
     const [filteredGrievances, setFilteredGrievances] = useState(grievances);
     const [currentPage, setCurrentPage] = useState(1);
@@ -52,7 +55,7 @@ const ClientTable = ({ grievances }) => {
                 <table className="table">
                     <thead className="bg-white">
                         <tr>
-                            {["Registration number", "Complainant", "Problem", "Filed", "Status", "Urgency", "AI used", ""].map((header) => (
+                            {["Registration number", "Complainant", "Problem", "Filed", "Status", "Urgency", "Unread", "AI used", ""].map((header) => (
                                 <th key={header || "actions"} scope="col">{header || <span className="sr-only">Actions</span>}</th>
                             ))}
                         </tr>
@@ -92,6 +95,7 @@ const ClientTable = ({ grievances }) => {
                                         </div>
                                     </td>
                                     <td>{client.urgency || "Unassessed"}</td>
+                                    <td>{unread[client.grievanceCode] || 0}</td>
                                     <td>{client.aiResolved ? "Yes" : "No"}</td>
                                     <td>
                                         <button type="button" className="btn btn-ghost py-1.5 whitespace-nowrap"
@@ -104,7 +108,7 @@ const ClientTable = ({ grievances }) => {
                             ))
                         ) : (
                             <tr>
-                                <td colSpan="8" className="py-10 text-center text-sub">No grievances found</td>
+                                <td colSpan="9" className="py-10 text-center text-sub">No grievances found</td>
                             </tr>
                         )}
                     </tbody>

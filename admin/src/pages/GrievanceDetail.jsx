@@ -5,6 +5,9 @@ import GrievanceAssistant from "../components/GrievanceAssistant";
 import GrievanceSummary from "../components/GrievanceSummary";
 import StatusTag from "../ui/StatusTag";
 
+import Conversation from "../../../shared/Conversation";
+import Sources from "../ui/Sources";
+
 const STAGES = ["Complaint Filed", "Under Review", "Investigation", "Resolution Provided", "Rejected"];
 
 function formatDateTime(value) {
@@ -34,6 +37,7 @@ function GrievanceDetail() {
     const [grievance, setGrievance] = useState(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [tab,setTab] = useState("ai");
     const [notice, setNotice] = useState(null);
     const navigate = useNavigate();
 
@@ -200,7 +204,12 @@ function GrievanceDetail() {
                 </div>
 
                 <div className="xl:sticky xl:top-6 xl:self-start">
-                    <GrievanceAssistant grievance={grievance} />
+                    <div className="mb-3 flex gap-2" role="tablist" aria-label="Case conversations">
+                      {[["conversation","Citizen conversation"],["ai","Ask AI"]].map(([key,label])=><button key={key} role="tab"
+                        aria-selected={tab===key} className={tab===key?"btn btn-primary":"btn btn-outline"} onClick={()=>setTab(key)}>{label}</button>)}
+                    </div>
+                    {tab==="ai" ? <GrievanceAssistant grievance={grievance} /> : <Conversation officer code={grievanceCode}
+                      Sources={Sources} onUpdate={action=>{if(action==="guidance")setGrievance(g=>({...g,currentStatus:"Resolution Provided"}));}}/>}
                 </div>
             </div>
         </div>

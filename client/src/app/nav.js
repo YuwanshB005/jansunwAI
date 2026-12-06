@@ -36,6 +36,7 @@ export const ALL_PAGES = NAV_SECTIONS.flatMap((section) => section.items);
 
 // The page title for the top bar.
 export function titleFor(pathname) {
+  if (pathname.startsWith("/account/grievances/")) return "Grievance conversation";
   if (pathname.startsWith("/file/")) return "File a grievance";
   const match = [...ALL_PAGES].sort((a, b) => b.to.length - a.to.length)
     .find((item) => (item.end ? pathname === item.to : pathname.startsWith(item.to)));

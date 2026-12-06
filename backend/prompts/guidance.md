@@ -1,0 +1,1 @@
+Draft a short, editable checklist for the officer to send to the citizen. Use one actionable step per line. Ground rule-based steps in the provided sources and cite their numbers. Keep it under 1,500 characters. Do not present another case as a rule or include another citizen's identifying details.

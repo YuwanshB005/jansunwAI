@@ -774,6 +774,25 @@ describe("Jansunwai backend", { skip: !hasMongod && "mongod is not installed and
         assert.equal(stored.description,edited.description);
     });
 
+    test("private messages, unread badges, resolution and citizen feedback", async () => {
+        const { json:g }=await call("POST","/grievance",{cookie:token,body:{...postsGrievance,description:"Missing parcel delivery"}});
+        const base="/grievance/conversation/", c=base+"citizen/"+g.grievanceCode, s=base+"staff/"+g.grievanceCode;
+        assert.equal((await call("GET",c,{cookie:otherToken})).status,404);
+        assert.equal((await call("POST",s+"/suggest",{staff:healthStaff,body:{}})).status,404);
+        assert.equal((await call("POST",s,{staff:healthStaff,body:{body:"Hi"}})).status,404);
+        assert.equal((await call("POST",c,{cookie:token,body:{body:"x".repeat(2001)}})).status,400);
+        assert.equal((await call("POST",c,{cookie:token,body:{body:"Please help"}})).status,201);
+        assert.equal((await call("GET",base+"staff/unread",{staff:postsStaff})).json[g.grievanceCode],1);
+        assert.equal((await call("GET",s,{staff:postsStaff})).json.messages.length,1);
+        assert.equal((await call("POST",s+"/suggest",{staff:postsStaff,body:{}})).status,200);
+        assert.equal((await call("GET",c,{cookie:token})).json.messages.length,1);
+        assert.equal((await call("POST",s,{staff:postsStaff,body:{action:"guidance",body:"Check tracking\nCall the counter"}})).status,201);
+        assert.equal((await call("GET",c,{cookie:token})).json.awaitingFeedback,true);
+        assert.equal((await call("POST",c,{cookie:token,body:{action:"reopen"}})).status,201);
+        assert.equal((await call("GET",s,{staff:postsStaff})).json.currentStatus,"Under Review");
+        assert.equal((await call("POST",c,{cookie:token,body:{action:"solved"}})).status,409);
+    });
+
     describe("official rules", () => {
         test("retrieves within the selected department and validates page citations", async () => {
             const { Chunk } = require("../models/knowledge");

@@ -40,6 +40,7 @@ const GrievanceSchema = new mongoose.Schema({
     fileName: String, kind: String, originalName: String, size: Number, extracted: mongoose.Schema.Types.Mixed,
   }, { _id: false })], default: undefined },
   fileName: { type: String, trim: true, maxlength: 200 },
+  pendingMessage: mongoose.Schema.Types.Mixed, awaitingFeedback: Boolean, feedback: String,
   currentStatus: { type: String, enum: STATUSES, default: "Complaint Filed" },
   statusHistory: [historySchema],
 }, { timestamps: true });

@@ -116,6 +116,8 @@ app.get("/download/:filename", sendFile("attachment"));
 app.use("/user", userRouter);
 app.use("/staff", staffRouter);
 app.use("/contact", contactRouter);
+app.use("/grievance/conversation/staff", require("./routers/conversations")(true));
+app.use("/grievance/conversation/citizen", require("./routers/conversations")(false));
 app.use("/grievance", grievanceRouter);
 app.use("/api/ai", localAiRouter);
 app.use("/api/analyzer", analyzerRouter);

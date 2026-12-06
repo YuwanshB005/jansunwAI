@@ -19,6 +19,8 @@ import ChangePassword from "./components/ChangePassword";
 import Chatbot from "./components/Chatbot";
 
 // Links shared before the redesign keep working.
+import CasePage from "./components/CasePage";
+
 function LegacyFormRedirect() {
   const { department } = useParams();
   return <Navigate to={`/file/${encodeURIComponent(department)}`} replace />;
@@ -38,6 +40,7 @@ function App() {
           <Route path="track" element={<Status />} />
           <Route path="assistant" element={<RequireLogin what="use the assistant"><Chatbot /></RequireLogin>} />
           <Route path="account" element={<RequireLogin what="see your grievances"><Home /></RequireLogin>} />
+          <Route path="account/grievances/:code" element={<RequireLogin what="view this grievance"><CasePage /></RequireLogin>} />
           <Route path="account/details" element={<RequireLogin what="see your details"><AccountDetails /></RequireLogin>} />
           <Route path="account/profile" element={<RequireLogin what="edit your profile"><ProfilePage /></RequireLogin>} />
           <Route path="account/password" element={<RequireLogin what="change your password"><ChangePassword /></RequireLogin>} />

@@ -11,7 +11,7 @@ function formatDateTime(value) {
 }
 
 // Where the grievance is, as a four-step tracker (two steps when rejected).
-function Tracker({ grievance }) {
+export function Tracker({ grievance }) {
   const rejected = grievance.currentStatus === "Rejected";
   const steps = rejected ? ["Complaint Filed", "Rejected"] : STEPS;
   const reached = rejected ? 1 : Math.max(0, STEPS.indexOf(grievance.currentStatus));

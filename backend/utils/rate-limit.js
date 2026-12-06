@@ -14,6 +14,7 @@ const LIMITS = {
     ai: { limit: 20, windowMs: 10 * 60 * 1000, message: "You have reached the AI assistant limit. Try again in a few minutes." },
     // Staff AI (summaries and both chats), per staff account.
     staffAi: { limit: 60, windowMs: 10 * 60 * 1000, message: "You have reached the AI assistant limit. Try again in a few minutes." },
+    message: { limit: 30, windowMs: 10 * 60 * 1000, message: "Message limit reached. Try again in ten minutes." },
     contact: { limit: 3, windowMs: 60 * 60 * 1000, message: "You have sent several messages already. Please try again later." },
 };
 

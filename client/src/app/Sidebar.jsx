@@ -1,12 +1,14 @@
 import { Link, NavLink } from "react-router-dom";
 import { LogIn, LogOut, Search, UserPlus } from "lucide-react";
 import { NAV_SECTIONS } from "./nav";
+import { useUnread } from "../../../shared/Conversation";
 import { useSession } from "./session";
 import Logo from "../ui/Logo";
 import Avatar from "../ui/Avatar";
 
 export default function Sidebar({ onSearch, onSignOut }) {
   const { user } = useSession();
+  const unread = Object.values(useUnread("citizen", Boolean(user))).reduce((a,b)=>a+b,0);
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || "");
 
   return (
@@ -43,7 +45,7 @@ export default function Sidebar({ onSearch, onSignOut }) {
                       <>
                         {isActive && <span aria-hidden className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-peacock-bright" />}
                         <Icon size={18} aria-hidden className={isActive ? "text-peacock-bright" : ""} />
-                        {label}
+                        {label}{to === "/account" && unread > 0 ? " · " + unread + " unread" : ""}
                       </>
                     )}
                   </NavLink>

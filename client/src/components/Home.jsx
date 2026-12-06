@@ -7,6 +7,8 @@ import { CLOSED_STATUSES } from "../ui/statuses";
 import { DEPARTMENTS } from "../ui/departments";
 import { useSession } from "../app/session";
 
+import { useUnread } from "../../../shared/Conversation";
+
 const PER_PAGE = 6;
 
 function formatDate(value) {
@@ -17,6 +19,7 @@ function formatDate(value) {
 export default function Home() {
   const { user } = useSession();
   const [grievances, setGrievances] = useState(null);
+  const unread = useUnread("citizen", Boolean(user));
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -78,8 +81,8 @@ export default function Home() {
                     <StatusTag status={grievance.currentStatus} />
                     <span className="text-sub" style={{ fontSize: "0.82rem" }}>Filed {formatDate(grievance.createdAt)}</span>
                   </div>
-                  <Link to={`/track?code=${encodeURIComponent(grievance.grievanceCode)}`} className="btn btn-ghost" aria-label={`Track ${grievance.grievanceCode}`}>
-                    <Radar size={17} aria-hidden />
+                  <Link to={`/account/grievances/${encodeURIComponent(grievance.grievanceCode)}`} className="btn btn-ghost" aria-label={`Track ${grievance.grievanceCode}`}>
+                    <Radar size={17} aria-hidden /> Open {unread[grievance.grievanceCode] ? "· " + unread[grievance.grievanceCode] + " unread" : ""}
                   </Link>
                 </li>
               );
