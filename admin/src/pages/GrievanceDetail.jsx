@@ -137,12 +137,14 @@ function GrievanceDetail() {
                             )}
                             <Row label="Description"><p className="whitespace-pre-wrap">{grievance.description}</p></Row>
                             {grievance.remarks && <Row label="Remarks">{grievance.remarks}</Row>}
+                            {grievance.urgency && <Row label="Urgency">{grievance.urgency} · {grievance.urgencyReason}</Row>}
+                            {grievance.originalDescription && <Row label="Original description">{grievance.originalDescription}</Row>}
                             <Row label="Document">
                                 {attachments.map(file => (
-                                    <a className="flex items-center gap-2" key={file.fileName} target="_blank" rel="noreferrer"
+                                    <div key={file.fileName} className="mb-2"><a className="flex items-center gap-2" target="_blank" rel="noreferrer"
                                         href={`/api/local/file/${encodeURIComponent(file.fileName)}`}>
-                                        <FileText size={18} aria-hidden /> {file.originalName}
-                                    </a>
+                                        {file.kind?.startsWith("image/") ? <img className="h-16 w-20 rounded object-cover" alt="" src={`/api/local/file/${encodeURIComponent(file.fileName)}`} /> : <FileText size={18} aria-hidden />} {file.originalName}
+                                    </a>{file.extracted && <p className="mt-1 text-sm text-sub"><strong>What AI read from this photo</strong> · {file.extracted}</p>}</div>
                                 ))}
                                 {!attachments.length && <span className="text-sub">No document uploaded</span>}
                             </Row>

@@ -755,6 +755,25 @@ describe("Jansunwai backend", { skip: !hasMongod && "mongod is not installed and
         });
     });
 
+    test("intake drafts are private, validated and editable before filing", async () => {
+        const url = "/api/ai/intake", body = { description: "My Speed Post parcel is delayed." };
+        assert.equal((await call("POST", url, { body })).status, 401);
+        assert.equal((await call("POST", url, { cookie: token, body: {} })).status, 400);
+        const draft = await call("POST", url, { cookie: token, body });
+        assert.equal(draft.status, 200);
+        assert.equal(draft.json.urgency, undefined);
+        const edited = { ...draft.json, description: "Edited by the citizen" };
+        assert.equal((await call("POST","/grievance",{ cookie: otherToken, body: edited })).status,404);
+        const filed = await call("POST","/grievance",{ cookie: token, body: edited });
+        assert.equal(filed.status,201);
+        assert.equal(filed.json.intakeConfidence,undefined);
+        assert.equal(filed.json.extractedFacts,undefined);
+        const stored = await require("../models/grievance").findOne({grievanceCode:filed.json.grievanceCode});
+        assert.equal(stored.originalDescription, body.description);
+        assert.equal(stored.urgency,"normal");
+        assert.equal(stored.description,edited.description);
+    });
+
     describe("official rules", () => {
         test("retrieves within the selected department and validates page citations", async () => {
             const { Chunk } = require("../models/knowledge");

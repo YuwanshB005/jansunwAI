@@ -1,4 +1,5 @@
 import { FilePlus2 } from "lucide-react";
+import Intake from "./Intake";
 import NewGrievanceOrganisation from "./NewGrievanceOrganisation";
 import PageHeader from "../ui/PageHeader";
 
@@ -6,7 +7,9 @@ export default function Complaints() {
   return (
     <>
       <PageHeader icon={FilePlus2} title="File a grievance"
-        lede="Choose the department your grievance is about. You will need to be logged in, and you can attach a PDF of up to 4 MB." />
+        lede="Describe the issue once, or choose a department to file manually." />
+      <Intake />
+      <h2 className="mb-3 text-xl font-bold">Choose a department</h2>
       <NewGrievanceOrganisation />
     </>
   );

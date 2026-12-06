@@ -43,6 +43,15 @@ router.post("/chat", async (req, res) => {
     }
 });
 
+router.post("/intake", asyncHandler(async (req, res) => {
+    try {
+        res.json(await require("../utils/ai/intake").prepareDraft(req.body || {}, req.user.user.email));
+    } catch (error) {
+        if (error.input) return res.status(400).json({ message: error.message });
+        reportFailure(res, "Gemini", error);
+    }
+}));
+
 router.post("/voice", express.raw({ type: ["audio/*", "video/webm", "application/octet-stream"], limit: "4mb" }),
     async (req, res) => {
         if (!Buffer.isBuffer(req.body) || !req.body.length) {

@@ -1,3 +1,5 @@
+import useVoice from "../utilities/useVoice";
+import { callLocalAI } from "../utilities/local-ai";
 import { useEffect, useState, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AlertCircle, ArrowUp, Mic, MicOff, RotateCcw, Sparkles } from "lucide-react";
@@ -30,17 +32,6 @@ function formatResponse(text) {
   return DOMPurify.sanitize(html.join(""));
 }
 
-async function callLocalAI(path, body, type) {
-  const response = await fetch(`/api/ai/${path}`, {
-    method: "POST",
-    headers: { "Content-Type": type, "X-Jansunwai-Local": "1" },
-    body,
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.message || "The AI service is unavailable. Please try again.");
-  return result;
-}
-
 const SUGGESTIONS = [
   "My Speed Post parcel was never delivered. Where do I file it?",
   "मेरी पेंशन इस महीने खाते में नहीं आई। कौन सा विभाग चुनूँ?",
@@ -54,74 +45,14 @@ const Chatbot = () => {
   const [messages, setMessages] = useState(loadChat);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [isRecording, setIsRecording] = useState(false);
-  const mediaRecorderRef = useRef(null);
-  const openingMic = useRef(false);
+  const { isRecording, handleVoiceInput } = useVoice({ loading, setLoading, setError,
+    onText: text => setQuestion(previous => `${previous} ${text}`.trim().slice(0, 2000)) });
   const threadEndRef = useRef(null);
 
   useEffect(() => {
     saveChat(messages);
     threadEndRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [messages, loading]);
-
-  useEffect(() => () => {
-    const active = mediaRecorderRef.current;
-    if (active) {
-      window.clearTimeout(active.timer);
-      active.recorder.onstop = null;
-      active.stream.getTracks().forEach(track => track.stop());
-      mediaRecorderRef.current = null;
-    }
-  }, []);
-
-  async function handleVoiceInput() {
-    if (mediaRecorderRef.current?.recorder.state === "recording") {
-      mediaRecorderRef.current.recorder.stop();
-      return;
-    }
-    if (loading || openingMic.current) return;
-    openingMic.current = true;
-    let stream;
-    setError("");
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
-      const chunks = [];
-      recorder.ondataavailable = ({ data }) => { if (data.size) chunks.push(data); };
-      recorder.onstop = async () => {
-        window.clearTimeout(mediaRecorderRef.current?.timer);
-        mediaRecorderRef.current = null;
-        stream.getTracks().forEach(track => track.stop());
-        setIsRecording(false);
-        if (!chunks.length) {
-          setError("No audio was recorded. Please try again.");
-          return;
-        }
-        setLoading(true);
-        try {
-          const audio = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
-          const { text } = await callLocalAI("voice", audio, audio.type);
-          if (text) setQuestion(previous => `${previous} ${text}`.trim().slice(0, 2000));
-          else setError("No speech was detected.");
-        } catch (error) {
-          setError(error.message);
-        } finally {
-          setLoading(false);
-        }
-      };
-      recorder.start();
-      const timer = window.setTimeout(() => {
-        if (recorder.state === "recording") recorder.stop();
-      }, 30000);
-      mediaRecorderRef.current = { recorder, stream, timer };
-      setIsRecording(true);
-    } catch {
-      stream?.getTracks().forEach(track => track.stop());
-      setError("Could not access the microphone. You can still type your question.");
-    } finally {
-      openingMic.current = false;
-    }
-  }
 
   async function sendQuestion() {
     const text = question.trim();

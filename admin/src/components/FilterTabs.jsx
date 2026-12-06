@@ -18,11 +18,12 @@ function matchesSearch(grievance, query) {
 // Status tab and search box combine: e.g. "Under Review" grievances matching "GRV-17".
 const FilterTabs = ({ grievances, setFilteredGrievances }) => {
   const [selectedTab, setSelectedTab] = useState("All");
+  const [urgency, setUrgency] = useState("");
   const [query, setQuery] = useState("");
 
   useEffect(() => {
-    setFilteredGrievances(grievances.filter((g) => matchesTab(g, selectedTab) && matchesSearch(g, query)));
-  }, [grievances, selectedTab, query, setFilteredGrievances]);
+    setFilteredGrievances(grievances.filter((g) => (!urgency || g.urgency === urgency) && matchesTab(g, selectedTab) && matchesSearch(g, query)));
+  }, [grievances, selectedTab, urgency, query, setFilteredGrievances]);
 
   return (
     <div className="mb-5 flex flex-col-reverse gap-4">
@@ -39,6 +40,12 @@ const FilterTabs = ({ grievances, setFilteredGrievances }) => {
           );
         })}
       </div>
+      <label className="label max-w-xs">Urgency
+        <select className="field" value={urgency} onChange={e => setUrgency(e.target.value)}>
+          <option value="">All urgency levels</option>
+          {["low","normal","high","critical"].map(level => <option key={level} value={level}>{level}</option>)}
+        </select>
+      </label>
       <div className="relative w-full max-w-md">
         <Search size={18} aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sub" />
         <input type="search" aria-label="Search grievances" placeholder="Name, email or registration number"

@@ -34,6 +34,8 @@ const GrievanceSchema = new mongoose.Schema({
   aiSummary: { type: String, maxlength: 3000 },
   aiSummaryAt: Date,
   description: { type: String, required: true, trim: true, maxlength: 5000 },
+  originalDescription: String, intakeConfidence: Number, urgency: String, urgencyReason: String,
+  extractedFacts: mongoose.Schema.Types.Mixed, intakeDraftId: { type: String, unique: true, sparse: true },
   attachments: { type: [new mongoose.Schema({
     fileName: String, kind: String, originalName: String, size: Number, extracted: mongoose.Schema.Types.Mixed,
   }, { _id: false })], default: undefined },

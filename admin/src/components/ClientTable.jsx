@@ -52,7 +52,7 @@ const ClientTable = ({ grievances }) => {
                 <table className="table">
                     <thead className="bg-white">
                         <tr>
-                            {["Registration number", "Complainant", "Problem", "Filed", "Status", "AI used", ""].map((header) => (
+                            {["Registration number", "Complainant", "Problem", "Filed", "Status", "Urgency", "AI used", ""].map((header) => (
                                 <th key={header || "actions"} scope="col">{header || <span className="sr-only">Actions</span>}</th>
                             ))}
                         </tr>
@@ -91,6 +91,7 @@ const ClientTable = ({ grievances }) => {
                                             )}
                                         </div>
                                     </td>
+                                    <td>{client.urgency || "Unassessed"}</td>
                                     <td>{client.aiResolved ? "Yes" : "No"}</td>
                                     <td>
                                         <button type="button" className="btn btn-ghost py-1.5 whitespace-nowrap"
@@ -103,7 +104,7 @@ const ClientTable = ({ grievances }) => {
                             ))
                         ) : (
                             <tr>
-                                <td colSpan="7" className="py-10 text-center text-sub">No grievances found</td>
+                                <td colSpan="8" className="py-10 text-center text-sub">No grievances found</td>
                             </tr>
                         )}
                     </tbody>

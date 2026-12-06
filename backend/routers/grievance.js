@@ -13,7 +13,7 @@ const router = express.Router();
 // What anyone holding a tracking code may see: no name, email or description.
 const PUBLIC_FIELDS = ["grievanceCode", "department", "category", "subcategory", "currentStatus", "createdAt", "updatedAt"];
 // Staff-only details hidden from the citizen's own view.
-const STAFF_ONLY_FIELDS = ["isSpam", "spamScore", "spamReasons", "aiSummary", "aiSummaryAt"];
+const STAFF_ONLY_FIELDS = ["isSpam", "spamScore", "spamReasons", "aiSummary", "aiSummaryAt", "urgency", "urgencyReason", "intakeConfidence", "extractedFacts", "intakeDraftId"];
 
 function text(value) {
     return typeof value === "string" ? value.trim() : "";
@@ -52,6 +52,16 @@ router.post("/", checkLogin, asyncHandler(async (req, res) => {
 
     const names = attachmentNames(body);
     if (!names) return res.status(400).json({ error: "Choose up to three different attachments." });
+    let draft;
+    if (body.draftId !== undefined) {
+        const Draft = require("../models/intake-draft");
+        if (!mongoose.isObjectIdOrHexString(body.draftId)) return res.status(400).json({ error: "Invalid draft." });
+        draft = await Draft.findOne({ _id: body.draftId, owner: req.user.user.email, expires: { $gt: new Date() } });
+        if (!draft) return res.status(404).json({ error: "Draft expired or unavailable." });
+        if (JSON.stringify(names) !== JSON.stringify(draft.files)) return res.status(400).json({ error: "Review the attachments again." });
+        const existing = await Grievance.findOne({ intakeDraftId: draft.id, complainantEmail: req.user.user.email });
+        if (existing) return res.status(201).json(citizenView(existing));
+    }
     const files = await ownedUploads(names, req.user.user.email);
     if (!files) return res.status(400).json({ error: "Upload the document again before submitting." });
 
@@ -67,7 +77,9 @@ router.post("/", checkLogin, asyncHandler(async (req, res) => {
         remarks: text(body.remarks) || undefined,
         description,
         fileName: body.fileName ? names[0] : undefined,
-        attachments: files.length ? files.map(describeFile) : undefined,
+        attachments: files.length ? files.map((f,i) => ({ ...describeFile(f), extracted: draft?.result.attachmentNotes[i] })) : undefined,
+        originalDescription: draft?.original, intakeDraftId: draft?.id, intakeConfidence: draft?.result.confidence,
+        urgency: draft?.result.urgency, urgencyReason: draft?.result.urgencyReason, extractedFacts: draft?.result.facts,
         isSpam: spam.spam,
         spamScore: Math.round(spam.probability * 1000) / 1000,
         spamReasons: spam.reasons,

@@ -4,7 +4,7 @@ import { DEPARTMENTS, fileLink } from "../ui/departments";
 
 // Choose a department, then fill in its grievance form.
 const NewGrievanceOrganisation = () => (
-  <ul className="grid gap-3 md:grid-cols-2">
+  <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
     {DEPARTMENTS.map(({ name, icon: Icon, about, tint, ink }) => (
       <li key={name}>
         <Link to={fileLink(name)}
