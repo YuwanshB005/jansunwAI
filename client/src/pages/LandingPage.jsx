@@ -1,51 +1,151 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Building2, Check, ChevronRight, Languages, Radar, ShieldCheck, Sparkles, FilePlus2, History, KeyRound } from "lucide-react";
 import { DEPARTMENTS, fileLink } from "../ui/departments";
+import StatusTag from "../ui/StatusTag";
+import { CLOSED_STATUSES } from "../ui/statuses";
+import { useSession } from "../app/session";
 
 const STEPS = ["Filed", "Under review", "Investigation", "Resolved"];
+const STEP_OF = { "Complaint Filed": 0, "Under Review": 1, "Investigation": 2, "Resolution Provided": 3, "Resolved": 3 };
 
-// A still from the product: one grievance as its citizen sees it.
-function ProductPreview() {
-  const posts = DEPARTMENTS[0];
+const EXAMPLE = {
+  grievanceCode: "GRV-1796491709257-947A4810",
+  department: "Posts", category: "Delivery", subcategory: "Not delivered", currentStatus: "Under Review",
+};
+const EXAMPLE_COUNTS = { filed: 3, open: 2, closed: 1 };
+
+const floating = { boxShadow: "var(--shadow-float)" };
+
+function ExampleTag({ dark }) {
   return (
-    <div className="relative mx-auto w-full max-w-[520px] lg:pb-28">
-      <div className="rise relative z-10 rounded-2xl bg-white p-5 text-text sm:p-6 lg:mt-12" style={{ "--delay": "120ms", boxShadow: "var(--shadow-float)" }}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="nums font-semibold tracking-tight">GRV-1796491709257-947A4810</p>
-          <span className="rounded-full bg-warn-wash px-2.5 py-0.5 font-semibold text-warn" style={{ fontSize: "0.78rem" }}>Under review</span>
-        </div>
-        <p className="mt-2 flex items-center gap-2 text-sub" style={{ fontSize: "0.9rem" }}>
-          <span className="flex h-6 w-6 items-center justify-center rounded-md" style={{ background: posts.tint, color: posts.ink }}><posts.icon size={14} aria-hidden /></span>
-          Posts › Delivery › Not delivered
-        </p>
+    <span className={`rounded-full px-2 py-0.5 font-semibold ${dark ? "bg-white/10 text-mute-on-night" : "bg-idle-wash text-idle"}`}
+      style={{ fontSize: "0.7rem" }}>Example</span>
+  );
+}
 
-        <ol className="mt-5 grid grid-cols-4 gap-1.5" aria-label="Progress">
-          {STEPS.map((step, index) => (
-            <li key={step}>
-              <span aria-hidden className={`block h-1.5 rounded-full ${index === 0 ? "bg-peacock" : index === 1 ? "bg-marigold" : "bg-line"}`} />
-              <span className={`mt-2 block leading-tight ${index < 2 ? "font-semibold text-text" : "text-sub"}`} style={{ fontSize: "0.75rem" }}>
-                {index === 0 && <Check size={11} className="mr-0.5 inline text-peacock" aria-hidden />}{step}
-              </span>
-            </li>
-          ))}
-        </ol>
+// The citizen's own grievances when logged in; null while loading or logged out.
+function useMyGrievances(user) {
+  const [state, setState] = useState(null);
+  useEffect(() => {
+    if (!user) { setState(null); return undefined; }
+    let active = true;
+    Promise.all([
+      fetch("/api/local/grievance", { credentials: "include" }).then((r) => (r.ok ? r.json() : [])),
+      // Unread counts only: opening the conversation itself would mark messages as read.
+      fetch("/api/local/grievance/conversation/citizen/unread", { credentials: "include" }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+    ]).then(([grievances, unread]) => { if (active) setState({ grievances, unread }); })
+      .catch(() => { if (active) setState({ grievances: [], unread: {} }); });
+    return () => { active = false; };
+  }, [user]);
+  return state;
+}
 
-        <div className="mt-5 rounded-xl bg-canvas p-4">
-          <p className="flex items-center gap-1.5 font-semibold text-peacock-dark" style={{ fontSize: "0.8rem" }}>
-            <Sparkles size={14} aria-hidden /> AI summary for the officer
-          </p>
-          <p className="mt-1.5 text-sub" style={{ fontSize: "0.88rem" }}>
-            Speed Post article EM482913765IN with original certificates has been stuck since 5 November. The citizen asks for it to be traced within 7 days.
-          </p>
+function Progress({ status }) {
+  const rejected = status === "Rejected";
+  const reached = rejected ? 0 : STEP_OF[status] ?? 0;
+  const finished = reached === 3;
+  return (
+    <ol className="mt-5 grid grid-cols-4 gap-1.5" aria-label="Progress">
+      {STEPS.map((step, index) => {
+        const done = index < reached || (finished && index === reached);
+        const current = index === reached && !finished && !rejected;
+        return (
+          <li key={step}>
+            <span aria-hidden className={`block h-1.5 rounded-full ${done ? "bg-peacock" : current ? "bg-marigold" : "bg-line"}`} />
+            <span className={`mt-2 block leading-tight ${done || current ? "font-semibold text-text" : "text-sub"}`} style={{ fontSize: "0.75rem" }}>
+              {done && <Check size={11} className="mr-0.5 inline text-peacock" aria-hidden />}{step}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+// The hero's product preview: your real grievances when logged in, a labelled
+// example otherwise.
+function ProductPreview() {
+  const { user } = useSession();
+  const mine = useMyGrievances(user);
+  const real = Boolean(user && mine);
+  const latest = real ? mine.grievances[0] : EXAMPLE;
+  const counts = real ? {
+    filed: mine.grievances.length,
+    open: mine.grievances.filter((g) => !CLOSED_STATUSES.includes(g.currentStatus)).length,
+    closed: mine.grievances.filter((g) => CLOSED_STATUSES.includes(g.currentStatus)).length,
+  } : EXAMPLE_COUNTS;
+  const dept = latest && (DEPARTMENTS.find((d) => d.name === latest.department) || DEPARTMENTS[0]);
+  const unread = real && latest ? mine.unread[latest.grievanceCode] || 0 : 0;
+
+  // Still checking the session or loading your grievances: no example flash.
+  if (user === undefined || (user && !mine)) {
+    return (
+      <div className="relative mx-auto w-full max-w-[520px] lg:pb-28" aria-busy="true" aria-label="Loading your grievances">
+        <div className="relative z-10 space-y-4 rounded-2xl bg-white p-6 lg:mt-12" style={floating}>
+          {[60, 85, 40].map((width) => <div key={width} className="h-3 animate-pulse rounded-full bg-line" style={{ width: `${width}%` }} />)}
+          <div className="h-20 animate-pulse rounded-xl bg-canvas" />
         </div>
       </div>
+    );
+  }
+
+  return (
+    <div className={`relative mx-auto w-full max-w-[520px] ${real ? "lg:pb-44" : "lg:pb-28"}`}>
+      {latest ? (
+        <div className="rise relative z-10 rounded-2xl bg-white p-5 text-text sm:p-6 lg:mt-12" style={{ "--delay": "120ms", ...floating }}>
+          <p className="flex items-center gap-2 lg:pr-28">
+            {real ? <span className="text-sub" style={{ fontSize: "0.8rem" }}>Your latest grievance</span> : <ExampleTag />}
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+            {real ? (
+              <Link to={`/account/grievances/${encodeURIComponent(latest.grievanceCode)}`} className="nums font-semibold tracking-tight text-text">
+                {latest.grievanceCode}
+              </Link>
+            ) : <p className="nums font-semibold tracking-tight">{latest.grievanceCode}</p>}
+            <StatusTag status={latest.currentStatus} />
+          </div>
+          <p className="mt-2 flex items-center gap-2 text-sub" style={{ fontSize: "0.9rem" }}>
+            <span className="flex h-6 w-6 flex-none items-center justify-center rounded-md" style={{ background: dept.tint, color: dept.ink }}><dept.icon size={14} aria-hidden /></span>
+            <span className="truncate">{[latest.department, latest.category, latest.subcategory].filter(Boolean).join(" › ")}</span>
+          </p>
+
+          <Progress status={latest.currentStatus} />
+
+          {real ? (
+            <Link to={`/account/grievances/${encodeURIComponent(latest.grievanceCode)}`}
+              className="mt-5 flex items-center justify-between gap-3 rounded-xl bg-canvas p-4 text-text no-underline hover:bg-peacock-wash hover:text-text">
+              <span style={{ fontSize: "0.9rem" }}>
+                {unread ? <><b>{unread} new {unread === 1 ? "message" : "messages"}</b> from the officer</> : "No new messages from the officer"}
+              </span>
+              <ChevronRight size={17} className="flex-none text-sub" aria-hidden />
+            </Link>
+          ) : (
+            <div className="mt-5 rounded-xl bg-canvas p-4">
+              <p className="flex items-center gap-1.5 font-semibold text-peacock-dark" style={{ fontSize: "0.8rem" }}>
+                <Sparkles size={14} aria-hidden /> AI summary for the officer
+              </p>
+              <p className="mt-1.5 text-sub" style={{ fontSize: "0.88rem" }}>
+                Speed Post article EM482913765IN with original certificates has been stuck since 5 November. The citizen asks for it to be traced within 7 days.
+              </p>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="rise relative z-10 rounded-2xl bg-white p-6 text-text lg:mt-12" style={{ "--delay": "120ms", ...floating }}>
+          <p className="text-lg font-bold">No grievances yet</p>
+          <p className="mt-1 text-sub">When you file one, it appears here with its progress and any messages from the officer.</p>
+          <Link to="/file" className="btn btn-primary mt-5">File your first grievance</Link>
+        </div>
+      )}
 
       <div className="rise absolute -top-2 right-0 z-20 hidden w-52 rounded-xl border border-white/10 bg-night-2/95 p-4 text-white backdrop-blur sm:block lg:-right-4"
-        style={{ "--delay": "320ms", boxShadow: "var(--shadow-float)" }}>
-        <p className="text-mute-on-night" style={{ fontSize: "0.75rem" }}>Your grievances</p>
+        style={{ "--delay": "320ms", ...floating }}>
+        <p className="flex items-center justify-between gap-2 text-mute-on-night" style={{ fontSize: "0.75rem" }}>
+          {real ? "Your grievances" : "Example account"}{!real && <ExampleTag dark />}
+        </p>
         <div className="mt-2 grid grid-cols-3 gap-2">
-          {[["3", "filed"], ["2", "open"], ["1", "closed"]].map(([value, label]) => (
+          {[[counts.filed, "filed"], [counts.open, "open"], [counts.closed, "closed"]].map(([value, label]) => (
             <div key={label}>
               <p className="nums text-2xl leading-none font-bold">{value}</p>
               <p className="mt-1 text-mute-on-night" style={{ fontSize: "0.72rem" }}>{label}</p>
@@ -55,14 +155,18 @@ function ProductPreview() {
       </div>
 
       <div className="rise relative z-20 mt-4 rounded-xl border border-white/10 bg-night-2/95 p-4 text-white backdrop-blur lg:absolute lg:bottom-0 lg:-left-10 lg:mt-0 lg:w-72"
-        style={{ "--delay": "520ms", boxShadow: "var(--shadow-float)" }}>
-        <p className="flex items-center gap-1.5 text-peacock-bright" style={{ fontSize: "0.75rem" }}><Sparkles size={13} aria-hidden /> Assistant</p>
+        style={{ "--delay": "520ms", ...floating }}>
+        <p className="flex items-center justify-between gap-2 text-peacock-bright" style={{ fontSize: "0.75rem" }}>
+          <span className="flex items-center gap-1.5"><Sparkles size={13} aria-hidden /> Assistant</span>
+          <ExampleTag dark />
+        </p>
         <p className="mt-2 ml-auto w-fit max-w-[90%] rounded-lg rounded-br-sm bg-peacock px-3 py-1.5" style={{ fontSize: "0.85rem" }} lang="hi">
           पार्सल नहीं मिला, कौन सा विभाग?
         </p>
         <p className="mt-2 max-w-[92%] rounded-lg rounded-bl-sm bg-night-3 px-3 py-1.5" style={{ fontSize: "0.85rem" }}>
           Choose <b>Posts</b>, then <b>Delivery</b> and <b>Not delivered</b>.
         </p>
+        {real && <Link to="/assistant" className="mt-3 inline-flex items-center gap-1 font-semibold text-peacock-bright" style={{ fontSize: "0.85rem" }}>Ask your own question <ChevronRight size={14} aria-hidden /></Link>}
       </div>
     </div>
   );
